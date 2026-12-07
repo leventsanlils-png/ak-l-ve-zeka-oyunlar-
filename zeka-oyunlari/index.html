@@ -10,7 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="firebase-config.js"></script>
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
 <title>İnegöl Zekâ Oyunları</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -20,7 +22,11 @@
    PICTURE: each card shows a miniature of its own board; in play the board itself is the picture
    COLOUR and TYPE: forest-green felt, warm wood, tomato accent; Baloo 2 titles, Nunito text
    LAYOUT: felt header with school switch, card grid; play view = bar, options, scoreboard, board, controls */
-:root{color-scheme:light dark;--bg:light-dark(#f4efe3,#0f1d18);--ink:light-dark(#14271f,#ecf2ea);--mut:light-dark(#5b6b63,#9fb2a8);--card:light-dark(#fffdf7,#172b24);--line:light-dark(#e2d9c6,#284339);--felt:#1f6b4f;--felt2:#174f3b;--wood:#c98a4b;--wood2:#a86d33;--acc:#e4572e;--gold:#f2b84b;--bw:clamp(270px,min(94vw,calc(100dvh - 330px)),460px)}
+:root{--bg:#f4efe3;--ink:#14271f;--mut:#5b6b63;--card:#fffdf7;--line:#e2d9c6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1d18;--ink:#ecf2ea;--mut:#9fb2a8;--card:#172b24;--line:#284339}}
+:root[data-theme=dark]{--bg:#0f1d18;--ink:#ecf2ea;--mut:#9fb2a8;--card:#172b24;--line:#284339}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#f4efe3,#0f1d18);--ink:light-dark(#14271f,#ecf2ea);--mut:light-dark(#5b6b63,#9fb2a8);--card:light-dark(#fffdf7,#172b24);--line:light-dark(#e2d9c6,#284339);}}
+:root{--felt:#1f6b4f;--felt2:#174f3b;--wood:#c98a4b;--wood2:#a86d33;--acc:#e4572e;--gold:#f2b84b;--bw:clamp(270px,min(94vw,calc(100dvh - 330px)),460px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -65,6 +71,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </header>
 
 
+
+<div class="iosbar" id="iosbar" hidden>
+<style>
+.iosbar{background:#fff6dc;color:#2a1d05;border-bottom:2px solid var(--gold);padding:12px max(5vw,16px)}
+.iosbar .in2{max-width:1100px;margin:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.iosbar p{margin:0;flex:1;min-width:220px;font-size:15px;line-height:1.4}
+.iosbar svg{width:20px;height:20px;vertical-align:-4px}
+.iosbar button{border:1px solid #d9b45c;background:#fff;border-radius:10px;height:40px;padding:0 14px;font-weight:800}
+</style>
+<div class="in2"><p id="iostxt"></p><button id="iosx">Tamam</button></div>
+</div>
 <section id="gate" class="band" hidden>
 <style>
 .gwrap{max-width:900px;margin:auto}
@@ -114,7 +131,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div class="wrap">
   <div class="lvl"><h2 id="lt">İlkokul oyunları</h2><span id="lc" class="mut"></span></div>
   <div class="grid" id="grid"></div>
-  <p class="foot mut">Yönetici: <b>Levent ŞANLI</b> · Telefonda tarayıcı menüsünden “Ana ekrana ekle” ile uygulama gibi açılır. İnternetsiz de oynanır.</p>
+  <p class="foot mut">Yönetici: <b>Levent ŞANLI</b> · <a href="kurulum.html">Telefona, tablete ve iPhone’a kurulum</a> · Telefonda tarayıcı menüsünden “Ana ekrana ekle” ile uygulama gibi açılır. İnternetsiz de oynanır.</p>
 </div>
 </main>
 
@@ -287,7 +304,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .tools button svg{width:40px;height:40px;display:block;border-radius:4px}
 .tools button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc)}
 /* Equilibrio */
-.eg{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;width:calc(var(--bw) * .56);padding:4px;background:light-dark(#fbf6ea,#203a31);border:2px solid var(--wood2);border-bottom-width:8px;border-radius:10px}
+.eg{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;width:calc(var(--bw) * .56);padding:4px;background:#fbf6ea;background:light-dark(#fbf6ea,#203a31);border:2px solid var(--wood2);border-bottom-width:8px;border-radius:10px}
 .eg.sm{width:calc(var(--bw) * .3);gap:1px;padding:3px;border-bottom-width:5px}
 .eg button,.eg span{border:0;padding:0;aspect-ratio:1;border-radius:3px;background:transparent}
 .eg .tg{box-shadow:inset 0 0 0 2px rgba(31,107,79,.55);background:rgba(31,107,79,.08)}
@@ -355,7 +372,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cupcard{display:flex;align-items:flex-end;justify-content:center;gap:5%;background:#fffaf0;border:3px solid var(--wood2);border-radius:14px;padding:12px 14px;width:calc(var(--bw) * .7);min-height:calc(var(--bw) * .22);box-shadow:0 3px 8px rgba(0,0,0,.15)}
 .cupcard .col,.cupar .col{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}
 .cupcard .cup{width:calc(var(--bw) * .1)}
-.cupar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:6px;width:calc(var(--bw) * .9);min-height:calc(var(--bw) * .52);background:light-dark(#efe6d2,#203a31);border-radius:14px;padding:10px;border-bottom:8px solid var(--wood2)}
+.cupar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:6px;width:calc(var(--bw) * .9);min-height:calc(var(--bw) * .52);background:#efe6d2;background:light-dark(#efe6d2,#203a31);border-radius:14px;padding:10px;border-bottom:8px solid var(--wood2)}
 .cupar .col{border:0;background:none;min-height:calc(var(--bw) * .48);justify-content:flex-start;padding:0;border-radius:10px}
 .cupar .col.drop{background:rgba(242,184,75,.18)}
 .cupar .cup{width:calc(var(--bw) * .09)}
@@ -1447,6 +1464,12 @@ $('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else if(cur)close()}});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(G[h]&&AUTH.user&&(!cur||cur.id!==h))open(h);else if(!G[h]&&cur)close()});
 const APP=/InegolZekaApp/.test(navigator.userAgent);if(APP){$('#fs').hidden=true;store.set('autofs',false)}
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+if(IOS){$('#fs').hidden=true;store.set('autofs',false)}
+if(IOS&&!STANDALONE&&!APP&&!store.get('iosx',false)&&!/claude/.test(location.hostname)){const inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  $('#iostxt').innerHTML=inApp?'<b>iPhone/iPad’e uygulama olarak kurmak için</b> bu sayfayı <b>Safari</b>’de aç (sağ üstteki menüden “Safari’de aç”), sonra Paylaş düğmesinden “Ana Ekrana Ekle”yi seç.':'<b>iPhone/iPad’e uygulama olarak kur:</b> alttaki <b>Paylaş</b> düğmesine <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg> dokun, <b>“Ana Ekrana Ekle”</b>yi seç. Uygulama ana ekranda simgesiyle tam ekran açılır.';
+  $('#iosbar').hidden=false;$('#iosx').onclick=()=>{$('#iosbar').hidden=true;store.set('iosx',true)}}
 /* ================= GİRİŞ EKRANI VE YÖNETİM ================= */
 let gRole=null,gTab='giris',mTab=null;
 const gate=$('#gate'),mgmt=$('#mgmt');
