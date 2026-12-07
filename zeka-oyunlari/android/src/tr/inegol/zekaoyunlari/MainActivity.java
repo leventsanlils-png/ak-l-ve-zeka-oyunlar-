@@ -16,6 +16,9 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private static final String SITE = "https://leventsanlils-png.github.io/ak-l-ve-zeka-oyunlar-/";
+    private static final String LOCAL = "file:///android_asset/index.html";
+    private boolean usedLocal = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,25 +39,33 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setSupportZoom(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " InegolZekaApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " InegolZekaApp/3.0");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                if (url.startsWith("file:")) return false;
+                if (url.startsWith("file:") || url.startsWith(SITE)) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { }
                 return true;
+            }
+            @Override
+            public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
+                if (failingUrl != null && failingUrl.startsWith(SITE) && !usedLocal) {
+                    usedLocal = true;
+                    v.loadUrl(LOCAL);
+                }
             }
         });
         setContentView(web);
         hideBars();
         if (state != null) web.restoreState(state);
-        else web.loadUrl("file:///android_asset/index.html");
+        else web.loadUrl(SITE);
     }
 
     private void hideBars() {
