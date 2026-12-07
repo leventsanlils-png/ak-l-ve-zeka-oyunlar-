@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f6b4f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Kurulum – İnegöl Zekâ Oyunları</title>
+<style>
+/* VOICE: friendly school handout
+   IDEA: a printed install card handed out in class, one panel per device
+   PICTURE: big QR codes a student scans from the board
+   COLOUR and TYPE: forest green felt, warm wood, gold; system sans for reliability offline
+   LAYOUT: header, two QR cards, three device panels stacked on phones */
+:root{--bg:#f4efe3;--ink:#14271f;--mut:#5b6b63;--card:#fffdf7;--line:#e2d9c6;--felt:#1f6b4f;--gold:#f2b84b;--acc:#e4572e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{background:var(--felt);color:#f4efe3;padding:calc(20px + env(safe-area-inset-top)) max(5vw,16px) 24px}
+header .in,main{max-width:1000px;margin:auto}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.1;margin:0}
+header p{margin:6px 0 0;opacity:.85}
+main{padding:24px max(5vw,16px) 48px;display:grid;gap:18px}
+.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.qr{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;justify-items:center;gap:8px;text-align:center}
+.qr img{width:min(70vw,220px);height:auto;image-rendering:pixelated;border-radius:8px}
+.qr h2,.dev h2{font-size:22px;margin:0}
+.qr a{color:var(--felt);font-weight:700;word-break:break-all;font-size:14px}
+.dev{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.dev ol{margin:10px 0 0;padding-left:22px}.dev li{margin:6px 0}
+.tag{display:inline-block;background:var(--gold);color:#2a1d05;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800;margin-left:6px;vertical-align:2px}
+.note{font-size:15px;color:var(--mut);margin:10px 0 0}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:12px 18px;margin-top:10px}
+svg.i{width:20px;height:20px;vertical-align:-4px}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>İnegöl Akıl ve Zekâ Oyunları</h1><p>Telefona, tablete ve akıllı tahtaya kurulum · Yönetici: <b>Levent ŞANLI</b></p></div></header>
+<main>
+  <div class="qrs">
+    <div class="qr"><h2>Uygulamayı aç</h2><img src="qr-uygulama.png" alt="Uygulama bağlantısının QR kodu"><a href="./">leventsanlils-png.github.io/ak-l-ve-zeka-oyunlar-/</a><span class="note">iPhone, iPad, Android ve bilgisayar</span></div>
+    <div class="qr"><h2>Android APK indir</h2><img src="qr-apk.png" alt="APK indirme bağlantısının QR kodu"><a href="Inegol-Zeka-Oyunlari.apk">Inegol-Zeka-Oyunlari.apk</a><span class="note">Yalnızca Android telefon ve tablet</span></div>
+  </div>
+
+  <section class="dev"><h2>iPhone ve iPad <span class="tag">Safari</span></h2>
+    <ol>
+      <li>Kamerayla “Uygulamayı aç” QR kodunu okut ya da bağlantıyı <b>Safari</b>’de aç. (WhatsApp ya da Instagram içinde açıldıysa sağ üstten “Safari’de aç”ı seç.)</li>
+      <li>Alttaki <b>Paylaş</b> düğmesine dokun <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg> (iPad’de sağ üstte).</li>
+      <li>Listeyi aşağı kaydır, <b>“Ana Ekrana Ekle”</b>yi seç, sonra <b>Ekle</b>’ye dokun.</li>
+      <li>Ana ekranda “Zekâ Oyunları” simgesi çıkar. Uygulama tam ekran açılır, internetsiz de oynanır; güncellemeler kendiliğinden gelir.</li>
+    </ol>
+    <p class="note">iPhone’a dosyayla (APK gibi) uygulama kurulamaz; Apple bunu yalnızca App Store üzerinden izin verir. “Ana Ekrana Ekle” ile kurulan uygulama aynı şekilde çalışır.</p>
+  </section>
+
+  <section class="dev"><h2>Android telefon ve tablet</h2>
+    <ol>
+      <li><b>Yol 1 – APK:</b> “Android APK indir” QR kodunu okut ya da aşağıdaki düğmeye dokun, dosyayı indir ve aç. “Bilinmeyen kaynaklardan yüklemeye izin ver” sorulursa izin ver. Play Protect uyarı verirse “Yine de yükle”yi seç.</li>
+      <li><b>Yol 2 – Chrome:</b> uygulama bağlantısını Chrome’da aç, sağ üstteki ⋮ menüsünden <b>“Ana ekrana ekle”</b> ya da <b>“Uygulamayı yükle”</b>yi seç.</li>
+    </ol>
+    <a class="btn" href="Inegol-Zeka-Oyunlari.apk">APK’yı indir</a>
+  </section>
+
+  <section class="dev"><h2>Akıllı tahta ve bilgisayar</h2>
+    <ol>
+      <li>Tarayıcıda (Chrome, Edge ya da Safari) uygulama bağlantısını aç.</li>
+      <li>Bir oyuna dokununca uygulama tam ekrana geçer; sağ üstteki köşeli düğmeyle tam ekranı açıp kapatabilirsin.</li>
+      <li>İstersen Chrome ya da Edge’de adres çubuğundaki “Yükle” simgesiyle masaüstüne uygulama olarak ekleyebilirsin.</li>
+    </ol>
+  </section>
+
+  <section class="dev"><h2>Giriş</h2>
+    <ol>
+      <li><b>Öğrenciler:</b> kullanıcı adını ve şifreyi yöneticiden ya da öğretmeninden alır, “Öğrenci girişi”nden girer.</li>
+      <li><b>Öğretmenler:</b> “Öğretmen girişi → Hesap oluştur” ile kendi kullanıcı adını ve şifresini belirler; öğrenci hesabı açabilir.</li>
+      <li>Hesaplar ve sonuçlar ortak çevrimiçi veritabanında durur; aynı hesapla her cihazdan girilir.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>
