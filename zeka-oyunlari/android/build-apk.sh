@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 P=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf gen obj out assets && mkdir -p gen obj out assets
-cp ../index.html ../manifest.webmanifest ../icon-192.png ../icon-512.png assets/
+cp ../index.html ../firebase-config.js ../manifest.webmanifest ../icon-192.png ../icon-512.png assets/
 aapt package -f -m -J gen -M AndroidManifest.xml -S res -I $P
 javac --release 8 -classpath $P -d obj gen/tr/inegol/zekaoyunlari/R.java src/tr/inegol/zekaoyunlari/MainActivity.java
 dalvik-exchange --dex --output=out/classes.dex obj
