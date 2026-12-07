@@ -1,6 +1,5 @@
 rules_version = '2';
 // İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları
-// Firebase konsolu > Firestore Database > Kurallar (Rules) sekmesine olduğu gibi yapıştırıp "Yayınla" de.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -12,15 +11,16 @@ service cloud.firestore {
     // Kullanıcı profilleri
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || isTeacher());
-      // Öğretmen kendi hesabını açar; öğrenci ve yönetici profillerini yalnızca yönetici yazar
+      // Öğretmen kendi hesabını açar; öğrenci hesaplarını yönetici ve öğretmenler açar; yönetici profilini yalnızca yönetici yazar
       allow create: if (signedIn() && request.auth.uid == uid && request.resource.data.role == 'ogretmen')
-                    || (isAdmin() && request.resource.data.role in ['ogrenci', 'yonetici']);
-      allow update, delete: if isAdmin();
+                    || (isAdmin() && request.resource.data.role in ['ogrenci', 'yonetici'])
+                    || (isTeacher() && request.resource.data.role == 'ogrenci');
+      allow update, delete: if isAdmin() || (isTeacher() && resource.data.role == 'ogrenci');
     }
 
-    // Öğrenci şifreleri: yalnızca yönetici görür
+    // Öğrenci şifreleri: yalnızca yönetici ve öğretmenler görür
     match /secrets/{uid} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin() || isTeacher();
     }
 
     // Oyun sonuçları
