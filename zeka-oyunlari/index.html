@@ -86,8 +86,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <h2>Giriş yap</h2><p class="mut">Hangi hesapla gireceğini seç.</p>
   <div class="roles">
     <button class="role" data-r="yonetici"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#f2b84b"/><path d="M14 44l4-20 9 9 5-13 5 13 9-9 4 20z" fill="#2a1d05"/><rect x="14" y="46" width="36" height="6" rx="2" fill="#2a1d05"/></svg><span><h3>Yönetici girişi</h3><p>Öğrenci hesaplarını oluşturur, herkesi yönetir.</p></span></button>
-    <button class="role" data-r="ogretmen"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#2f8fd8"/><rect x="12" y="14" width="40" height="26" rx="3" fill="#fff"/><circle cx="24" cy="48" r="6" fill="#fff"/><path d="M14 60c0-8 4-11 10-11s10 3 10 11z" fill="#fff"/><path d="M18 22h22M18 28h16" stroke="#2f8fd8" stroke-width="3" stroke-linecap="round"/></svg><span><h3>Öğretmen girişi</h3><p>Kendi hesabını oluşturur, öğrenci sonuçlarını görür.</p></span></button>
-    <button class="role" data-r="ogrenci"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#e4572e"/><circle cx="32" cy="24" r="10" fill="#fff"/><path d="M14 56c0-11 8-17 18-17s18 6 18 17z" fill="#fff"/><path d="M20 18l12-6 12 6-12 6z" fill="#14271f"/></svg><span><h3>Öğrenci girişi</h3><p>Yöneticinin verdiği kullanıcı adı ve şifreyle girer.</p></span></button>
+    <button class="role" data-r="ogretmen"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#2f8fd8"/><rect x="12" y="14" width="40" height="26" rx="3" fill="#fff"/><circle cx="24" cy="48" r="6" fill="#fff"/><path d="M14 60c0-8 4-11 10-11s10 3 10 11z" fill="#fff"/><path d="M18 22h22M18 28h16" stroke="#2f8fd8" stroke-width="3" stroke-linecap="round"/></svg><span><h3>Öğretmen girişi</h3><p>Kendi hesabını oluşturur, öğrenci hesabı açar ve sonuçları görür.</p></span></button>
+    <button class="role" data-r="ogrenci"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#e4572e"/><circle cx="32" cy="24" r="10" fill="#fff"/><path d="M14 56c0-11 8-17 18-17s18 6 18 17z" fill="#fff"/><path d="M20 18l12-6 12 6-12 6z" fill="#14271f"/></svg><span><h3>Öğrenci girişi</h3><p>Yöneticinin ya da öğretmeninin verdiği kullanıcı adı ve şifreyle girer.</p></span></button>
   </div>
   <div id="gformBox"></div>
   <p class="modeinfo mut" id="modeinfo"></p>
@@ -1311,7 +1311,7 @@ motif:()=>{const C='#d63d16',cells=[[0,0],[1,1],[2,2],[1,0],[3,3],[0,0],[2,1],[1
 hedef4:()=>{let s='<rect x="4" y="10" width="72" height="62" rx="10" fill="#1d4fa3"/>';const m='0000000000100002210001221';for(let k=0;k<25;k++){const v=m[k];s+='<circle cx="'+(16+(k%5)*12)+'" cy="'+(20+(k/5|0)*11.5)+'" r="4.6" fill="'+(v==='1'?'#e4572e':v==='2'?'#f2b84b':'#f4efe3')+'"/>'}return s}};
 
 /* ================= HESAPLAR VE ORTAK VERİTABANI ================= */
-const ADMIN_USER='levent',ADMIN_NAME='Levent ŞANLI',ADMIN_HASH='9c580b210c47bb93fd72042dcb640c929fde463fc9da25fe1c12c11a9bd81c4d',MAILDOM='@inegol-zeka.app',ROLE_TR={yonetici:'Yönetici',ogretmen:'Öğretmen',ogrenci:'Öğrenci'};
+const ADMIN_USER='levent',ADMIN_NAME='Levent ŞANLI',ADMIN_HASH='2320345aa4b135ffa74f5fef02d2e8df25a3aad90610c31c184786cf0e14533f',MAILDOM='@inegol-zeka.app',ROLE_TR={yonetici:'Yönetici',ogretmen:'Öğretmen',ogrenci:'Öğrenci'};
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slug=x=>String(x||'').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g,c=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','â':'a','î':'i','û':'u'}[c])).replace(/[^a-z0-9._-]+/g,'').slice(0,24);
 async function sha(t){t='izo-2026:'+t;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=2166136261;for(const ch of t){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return 'f'+(h>>>0).toString(16)}}
@@ -1350,7 +1350,7 @@ const AUTH={mode:'local',user:null,fbErr:false,
     const rec={username,name:name.trim(),okul:(okul||'').trim(),role:'ogretmen',active:true,createdAt:Date.now()};
     if(this.mode==='local'){const d=this._l();if(d.users.some(x=>x.username===username))throw new Error('Bu kullanıcı adı alınmış');d.users.push({...rec,hash:await sha(pw)});this._ls(d);this.user={...rec,uid:'local-'+username};store.set('session',username);return this.user}
     try{const c=await firebase.auth().createUserWithEmailAndPassword(username+MAILDOM,pw);await this.db.collection('users').doc(c.user.uid).set(rec);this.user={uid:c.user.uid,...rec};return this.user}catch(e){throw new Error(fbMsg(e))}},
-  async createStudent({name,sinif}){if(!this.isAdmin())throw new Error('Yalnızca yönetici öğrenci ekleyebilir');name=(name||'').trim();if(name.length<2)throw new Error('Öğrencinin adını yaz');
+  async createStudent({name,sinif}){if(!this.canManage())throw new Error('Yalnızca yönetici ve öğretmenler öğrenci ekleyebilir');name=(name||'').trim();if(name.length<2)throw new Error('Öğrencinin adını yaz');
     const parts=name.split(/\s+/),base=(slug(parts[0])+(parts.length>1?'.'+slug(parts[parts.length-1]):'')).slice(0,18)||'ogrenci';
     const rec={name,sinif:(sinif||'').trim(),role:'ogrenci',active:true,createdAt:Date.now(),by:this.user.username};
     for(let t=0;t<8;t++){const username=base+(10+rnd(90)),pw=genPass();
@@ -1361,7 +1361,7 @@ const AUTH={mode:'local',user:null,fbErr:false,
     throw new Error('Kullanıcı adı üretilemedi, tekrar dene')},
   async listUsers(role){if(this.mode==='local')return this._l().users.filter(u=>u.role===role).map(u=>({...u,uid:'local-'+u.username,password:u.pass}));
     const q=await this.db.collection('users').where('role','==',role).get();const out=q.docs.map(d=>({uid:d.id,...d.data()}));
-    if(role==='ogrenci'&&this.isAdmin()){const sq=await this.db.collection('secrets').get();const m={};sq.docs.forEach(d=>m[d.id]=d.data().password);out.forEach(u=>u.password=m[u.uid])}
+    if(role==='ogrenci'&&this.canManage()){const sq=await this.db.collection('secrets').get();const m={};sq.docs.forEach(d=>m[d.id]=d.data().password);out.forEach(u=>u.password=m[u.uid])}
     return out.sort((a,b)=>(a.sinif||'').localeCompare(b.sinif||'','tr')||a.name.localeCompare(b.name,'tr'))},
   async setActive(u,on){if(this.mode==='local'){const d=this._l(),x=d.users.find(y=>y.username===u.username);if(x)x.active=on;this._ls(d);return}await this.db.collection('users').doc(u.uid).update({active:on})},
   async remove(u){if(this.mode==='local'){const d=this._l();d.users=d.users.filter(y=>y.username!==u.username);this._ls(d);return}await this.db.collection('users').doc(u.uid).delete();try{await this.db.collection('secrets').doc(u.uid).delete()}catch(e){}},
@@ -1371,7 +1371,7 @@ const AUTH={mode:'local',user:null,fbErr:false,
   async results(){if(this.mode==='local'){const all=this._l().results;return (this.user.role==='ogrenci'?all.filter(r=>r.username===this.user.username):all).slice().sort((a,b)=>b.at-a.at)}
     let q=this.db.collection('results');q=this.user.role==='ogrenci'?q.where('uid','==',this.user.uid):q.orderBy('at','desc').limit(1000);const r=await q.get();return r.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at)},
   async logout(){if(this.mode==='firebase')try{await firebase.auth().signOut()}catch(e){}store.set('session',null);this.user=null},
-  isAdmin(){return this.user&&this.user.role==='yonetici'}};
+  isAdmin(){return this.user&&this.user.role==='yonetici'},canManage(){return this.user&&(this.user.role==='yonetici'||this.user.role==='ogretmen')}};
 function fbMsg(e){const c=e&&e.code||'';return({'auth/invalid-credential':'Kullanıcı adı ya da şifre yanlış','auth/wrong-password':'Kullanıcı adı ya da şifre yanlış','auth/user-not-found':'Kullanıcı adı ya da şifre yanlış','auth/invalid-email':'Kullanıcı adı geçersiz','auth/email-already-in-use':'Bu kullanıcı adı alınmış','auth/weak-password':'Şifre en az 6 karakter olmalı','auth/network-request-failed':'İnternet bağlantısı yok','auth/too-many-requests':'Çok fazla deneme yapıldı, biraz sonra tekrar dene','permission-denied':'Bu işlem için yetkin yok (Firestore kurallarını kontrol et)','auth/operation-not-allowed':'Firebase’de E-posta/Şifre girişi açılmamış'})[c]||(e&&e.message)||'Bir hata oluştu'}
 
 /* ================= APP SHELL ================= */
@@ -1451,7 +1451,7 @@ const APP=/InegolZekaApp/.test(navigator.userAgent);if(APP){$('#fs').hidden=true
 let gRole=null,gTab='giris',mTab=null;
 const gate=$('#gate'),mgmt=$('#mgmt');
 function renderGate(){const lg=!!AUTH.user;gate.hidden=lg;home.hidden=!lg;document.querySelector('.seg').hidden=!lg;$('#ubar').hidden=!lg;
-  if(lg){const u=AUTH.user;$('#uname').textContent=u.name;$('#urole').textContent=ROLE_TR[u.role]+(u.sinif?' · '+u.sinif:u.okul?' · '+u.okul:'');$('#mgmtBtn').hidden=false;$('#mgmtBtn').textContent=u.role==='yonetici'?'Yönetim':u.role==='ogretmen'?'Öğrenci sonuçları':'Sonuçlarım';renderHome()}
+  if(lg){const u=AUTH.user;$('#uname').textContent=u.name;$('#urole').textContent=ROLE_TR[u.role]+(u.sinif?' · '+u.sinif:u.okul?' · '+u.okul:'');$('#mgmtBtn').hidden=false;$('#mgmtBtn').textContent=u.role==='yonetici'?'Yönetim':u.role==='ogretmen'?'Öğrenci yönetimi':'Sonuçlarım';renderHome()}
   else drawGateForm();
   $('#modeinfo').textContent=AUTH.mode==='firebase'?'Ortak çevrimiçi veritabanına bağlı: hesaplar ve sonuçlar her cihazda aynı.':AUTH.fbErr?'Ortak veritabanına şu an bağlanılamadı (internet yok olabilir). Şimdilik yalnızca bu cihazdaki hesaplar kullanılıyor.':'Yerel mod: ortak veritabanı (Firebase) henüz bağlanmadı; hesaplar yalnızca bu cihazda saklanır.'}
 function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===gRole)));const box=$('#gformBox');if(!gRole){box.innerHTML='';return}
@@ -1472,11 +1472,11 @@ function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttri
   setTimeout(()=>{const i=f.querySelector('input');if(i)i.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:'nearest'})},60)}
 document.querySelector('.roles').onclick=e=>{const b=e.target.closest('.role');if(!b)return;gRole=b.dataset.r;gTab='giris';drawGateForm()};
 $('#logout').onclick=async()=>{if(cur)close();mgmt.hidden=true;mTab=null;rFilter={u:'',g:''};await AUTH.logout();renderGate();toast('Çıkış yapıldı')};
-$('#mgmtBtn').onclick=()=>{mTab=AUTH.isAdmin()?(mTab||'ogr'):'sonuc';mgmt.hidden=false;mgmt.scrollTop=0;drawMgmt()};
+$('#mgmtBtn').onclick=()=>{mTab=AUTH.canManage()?(mTab||'ogr'):'sonuc';mgmt.hidden=false;mgmt.scrollTop=0;drawMgmt()};
 $('#mback').onclick=()=>{mgmt.hidden=true};
 $('#mtabs').onclick=e=>{const t=e.target.closest('button');if(t){mTab=t.dataset.k;drawMgmt()}};
-async function drawMgmt(){const ad=AUTH.isAdmin(),role=AUTH.user.role,tabs=ad?[['ogr','Öğrenciler'],['ogt','Öğretmenler'],['sonuc','Sonuçlar']]:[['sonuc',role==='ogrenci'?'Sonuçlarım':'Öğrenci sonuçları']];
-  $('#mtitle').textContent=ad?'Yönetim paneli':role==='ogrenci'?'Sonuçlarım':'Öğrenci sonuçları';
+async function drawMgmt(){const ad=AUTH.isAdmin(),role=AUTH.user.role,tabs=ad?[['ogr','Öğrenciler'],['ogt','Öğretmenler'],['sonuc','Sonuçlar']]:role==='ogretmen'?[['ogr','Öğrenciler'],['sonuc','Sonuçlar']]:[['sonuc','Sonuçlarım']];
+  $('#mtitle').textContent=ad?'Yönetim paneli':role==='ogrenci'?'Sonuçlarım':'Öğrenci yönetimi';
   $('#mtabs').innerHTML=tabs.length>1?tabs.map(([k,l])=>'<button data-k="'+k+'" aria-pressed="'+(k===mTab)+'">'+l+'</button>').join(''):'';
   const b=$('#mbody');b.innerHTML='<p class="mut">Yükleniyor…</p>';
   try{if(mTab==='ogr')await drawStudents(b);else if(mTab==='ogt')await drawTeachers(b);else await drawResults(b)}catch(e){b.innerHTML='<div class="box"><b>'+esc(fbMsg(e))+'</b></div>'}}
@@ -1485,7 +1485,7 @@ async function copyText(t,box){try{await navigator.clipboard.writeText(t);toast(
 async function drawStudents(b,fresh){const list=await AUTH.listUsers('ogrenci');
   b.innerHTML='<div class="box"><h3>Öğrenci ekle</h3><form class="frm" id="sf"><label>Ad soyad<input name="name" required></label><label>Sınıf / okul<input name="sinif" placeholder="Örnek: 4-A"></label><button class="btn pri" type="submit">Hesap oluştur</button></form>'
    +'<details><summary style="font-weight:800;cursor:pointer;min-height:32px">Toplu ekle (her satıra bir öğrenci)</summary><form id="bf" style="display:grid;gap:10px;margin-top:10px"><textarea name="names" rows="6" placeholder="Ayşe Yılmaz&#10;Mehmet Kaya&#10;Zeynep Demir"></textarea><input name="sinif" placeholder="Sınıf / okul (hepsi için)"><button class="btn" type="submit">Hepsini oluştur</button></form></details>'
-   +'<div id="nacc"></div><p class="mut" style="margin:0">Kullanıcı adı ve şifre kendiliğinden oluşturulur. Öğrenciye kullanıcı adını ve şifresini ver; öğrenci “Öğrenci girişi”nden kendi telefonundan, tabletinden ya da bilgisayarından girer.</p></div>'
+   +'<div id="nacc"></div><p class="mut" style="margin:0">Kullanıcı adı ve şifre kendiliğinden oluşturulur. Öğrenciye kullanıcı adını ve şifresini ver; öğrenci “Öğrenci girişi”nden kendi telefonundan, tabletinden ya da bilgisayarından girer. Yönetici ve öğretmenler öğrenci ekleyebilir.</p></div>'
    +'<div class="box"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3>Öğrenciler ('+list.length+')</h3><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cpy">Listeyi kopyala</button><button class="btn" id="prt">Yazdır</button></span></div>'
    +(list.length?'<div class="scroll"><table class="tbl stack"><thead><tr><th>Ad soyad</th><th>Sınıf</th><th>Kullanıcı adı</th><th>Şifre</th><th>Durum</th><th></th></tr></thead><tbody>'+list.map((u,i)=>'<tr class="'+(u.active===false?'pas':'')+'"><td data-l="Ad">'+esc(u.name)+'</td><td data-l="Sınıf">'+esc(u.sinif)+'</td><td data-l="Kullanıcı adı"><code>'+esc(u.username)+'</code></td><td data-l="Şifre"><code>'+esc(u.password||'—')+'</code></td><td data-l="Durum">'+(u.active===false?'Kapalı':'Açık')+'</td><td><button class="btn sm" data-a="tog" data-i="'+i+'">'+(u.active===false?'Aç':'Kapat')+'</button> <button class="btn sm" data-a="del" data-i="'+i+'">Sil</button></td></tr>').join('')+'</tbody></table></div>':'<p class="mut">Henüz öğrenci yok. Yukarıdan ekleyebilirsin.</p>')+'</div>';
   const nacc=$('#nacc',b),show=arr=>{if(arr&&arr.length)nacc.innerHTML='<div class="newacc"><b>Yeni hesaplar:</b><br>'+arr.map(a=>esc(a.name)+': kullanıcı adı <code>'+esc(a.username)+'</code> · şifre <code>'+esc(a.pw)+'</code>').join('<br>')+'</div>'};
