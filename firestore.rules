@@ -1,0 +1,33 @@
+rules_version = '2';
+// İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları
+// Firebase konsolu > Firestore Database > Kurallar (Rules) sekmesine olduğu gibi yapıştırıp "Yayınla" de.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'levent@inegol-zeka.app'; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isTeacher() { return hasProfile() && me().role == 'ogretmen' && me().active != false; }
+
+    // Kullanıcı profilleri
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || isTeacher());
+      // Öğretmen kendi hesabını açar; öğrenci ve yönetici profillerini yalnızca yönetici yazar
+      allow create: if (signedIn() && request.auth.uid == uid && request.resource.data.role == 'ogretmen')
+                    || (isAdmin() && request.resource.data.role in ['ogrenci', 'yonetici']);
+      allow update, delete: if isAdmin();
+    }
+
+    // Öğrenci şifreleri: yalnızca yönetici görür
+    match /secrets/{uid} {
+      allow read, write: if isAdmin();
+    }
+
+    // Oyun sonuçları
+    match /results/{id} {
+      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid;
+      allow read: if signedIn() && (isAdmin() || isTeacher() || resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+  }
+}
