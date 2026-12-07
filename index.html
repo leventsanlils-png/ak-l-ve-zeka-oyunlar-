@@ -1471,7 +1471,7 @@ function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttri
       gRole=null;renderGate();toast('Hoş geldin, '+AUTH.user.name);SND.play('win')}catch(err){m.textContent=err.message;SND.play('bad')}btn.disabled=false;btn.textContent=old};
   setTimeout(()=>{const i=f.querySelector('input');if(i)i.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:'nearest'})},60)}
 document.querySelector('.roles').onclick=e=>{const b=e.target.closest('.role');if(!b)return;gRole=b.dataset.r;gTab='giris';drawGateForm()};
-$('#logout').onclick=async()=>{if(cur)close();mgmt.hidden=true;await AUTH.logout();renderGate();toast('Çıkış yapıldı')};
+$('#logout').onclick=async()=>{if(cur)close();mgmt.hidden=true;mTab=null;rFilter={u:'',g:''};await AUTH.logout();renderGate();toast('Çıkış yapıldı')};
 $('#mgmtBtn').onclick=()=>{mTab=AUTH.isAdmin()?(mTab||'ogr'):'sonuc';mgmt.hidden=false;mgmt.scrollTop=0;drawMgmt()};
 $('#mback').onclick=()=>{mgmt.hidden=true};
 $('#mtabs').onclick=e=>{const t=e.target.closest('button');if(t){mTab=t.dataset.k;drawMgmt()}};
