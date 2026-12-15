@@ -1,45 +1,60 @@
 rules_version = '2';
-// İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları (15.12.2026)
+// İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları (15.12.2026, öğretmen başına ayrım)
 // Yeni öğretmen hesapları kapalı (active:false, pending:true) açılır; yönetici onaylayınca açılır.
+// Her öğretmen yalnızca kendi açtığı öğrencileri (by alanı = öğretmenin kullanıcı adı), onların şifrelerini ve sonuçlarını görür.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.email == 'levent@inegol-zeka.app'; }
+    function myName() { return request.auth.token.email.split('@')[0]; }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function isTeacher() { return hasProfile() && me().role == 'ogretmen' && me().active == true; }
+    function myStudent(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'ogrenci'
+          && get(/databases/$(database)/documents/users/$(uid)).data.by == myName();
+    }
 
     // Kullanıcı profilleri
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || isTeacher());
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
+                    || (isTeacher() && resource.data.by == myName()));
       // Öğretmen kendi hesabını yalnızca KAPALI (onay bekleyen) olarak açabilir.
-      // Öğrenci hesaplarını yönetici ve onaylı öğretmenler açar; yönetici profilini yalnızca yönetici yazar.
+      // Öğrenci hesaplarını yönetici ve onaylı öğretmenler açar; öğretmenin açtığı öğrenci ona bağlanır.
       allow create: if (signedIn() && request.auth.uid == uid
                          && request.resource.data.role == 'ogretmen'
                          && request.resource.data.active == false)
                     || (isAdmin() && request.resource.data.role in ['ogrenci', 'yonetici'])
-                    || (isTeacher() && request.resource.data.role == 'ogrenci');
-      // Öğretmen yalnızca öğrenci kaydını değiştirebilir ve rolünü değiştiremez.
+                    || (isTeacher() && request.resource.data.role == 'ogrenci' && request.resource.data.by == myName());
+      // Öğretmen yalnızca kendi öğrencisini değiştirebilir; rolünü ve sahibini değiştiremez.
       allow update: if isAdmin()
-                    || (isTeacher() && resource.data.role == 'ogrenci' && request.resource.data.role == 'ogrenci');
+                    || (isTeacher() && resource.data.role == 'ogrenci' && resource.data.by == myName()
+                        && request.resource.data.role == 'ogrenci' && request.resource.data.by == myName());
       // Kullanıcı kendi öğretmen/öğrenci hesabını silebilir (Hesabımı sil).
       allow delete: if isAdmin()
-                    || (isTeacher() && resource.data.role == 'ogrenci')
+                    || (isTeacher() && resource.data.role == 'ogrenci' && resource.data.by == myName())
                     || (signedIn() && request.auth.uid == uid && resource.data.role in ['ogretmen', 'ogrenci']);
     }
 
-    // Öğrenci şifreleri: yalnızca yönetici ve onaylı öğretmenler görür; öğrenci kendi kaydını silebilir
+    // Öğrenci şifreleri: yönetici hepsini, öğretmen yalnızca kendi öğrencilerininkini görür; öğrenci kendi kaydını silebilir
     match /secrets/{uid} {
-      allow read, write: if isAdmin() || isTeacher();
+      allow read, write: if isAdmin() || (isTeacher() && myStudent(uid));
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Oyun sonuçları
+    // Oyun sonuçları (by: öğrencinin öğretmeni ya da oynayan öğretmen/yönetici)
     match /results/{id} {
-      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid;
-      allow read: if signedIn() && (isAdmin() || isTeacher() || resource.data.uid == request.auth.uid);
+      allow create: if hasProfile() && request.resource.data.uid == request.auth.uid
+                    && (!('by' in request.resource.data)
+                        || (me().role == 'ogrenci' && request.resource.data.by == me().by)
+                        || (me().role != 'ogrenci' && request.resource.data.by == myName()));
+      allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid
+                    || (isTeacher() && resource.data.by == myName()));
+      // Yönetici eski sonuçlara sahip (by) bilgisini ekleyebilir
+      allow update: if isAdmin();
       allow delete: if isAdmin()
-                    || (isTeacher() && resource.data.role == 'ogrenci')
+                    || (isTeacher() && resource.data.by == myName())
                     || (signedIn() && resource.data.uid == request.auth.uid);
     }
   }
