@@ -91,7 +91,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <svg viewBox="0 0 60 60" aria-hidden="true"><rect x="2" y="2" width="56" height="56" rx="14" fill="#c98a4b"/><rect x="7" y="7" width="22" height="22" rx="5" fill="#174f3b"/><rect x="31" y="7" width="22" height="22" rx="5" fill="#174f3b"/><rect x="7" y="31" width="22" height="22" rx="5" fill="#174f3b"/><rect x="31" y="31" width="22" height="22" rx="5" fill="#174f3b"/><circle cx="18" cy="18" r="6" fill="#e4572e"/><circle cx="42" cy="42" r="6" fill="#f2b84b"/><circle cx="42" cy="18" r="6" fill="#f4efe3"/><circle cx="18" cy="42" r="6" fill="#111"/></svg>
     <div><h1>İnegöl Akıl ve Zekâ Oyunları</h1><p>Okul paneli · Yönetici: <b>Levent ŞANLI</b></p></div>
   </div>
-  <div class="ubar" id="ubar" hidden><span class="uinfo"><b id="uname"></b><small id="urole"></small></span><button class="ub" id="mgmtBtn" hidden>Yönetim</button><button class="ub" id="logout">Çıkış</button></div>
+  <div class="ubar" id="ubar" hidden><span class="uinfo"><b id="uname"></b><small id="urole"></small></span><button class="ub" id="mgmtBtn" hidden>Yönetim</button><button class="ub" id="accBtn" hidden>Hesabım</button><button class="ub" id="logout">Çıkış</button></div>
   <div class="seg" role="tablist" aria-label="Bölüm"><button data-s="ilk" aria-pressed="true"><b>İlkokul</b><small data-n="ilk"></small></button><button data-s="orta" aria-pressed="false"><b>Ortaokul</b><small data-n="orta"></small></button><button data-s="ekstra" aria-pressed="false"><b>Ekstra</b><small data-n="ekstra"></small></button><button data-s="satranc" aria-pressed="false"><b>♞ Satranç</b><small data-n="satranc"></small></button></div>
 </div>
 </header>
@@ -1586,23 +1586,27 @@ const AUTH={mode:'local',user:null,fbErr:false,
       catch(e){if(e.code==='auth/email-already-in-use')continue;throw new Error(fbMsg(e))}}
     throw new Error('Kullanıcı adı üretilemedi, tekrar dene')},
   async listUsers(role){if(this.mode==='local')return this._l().users.filter(u=>u.role===role).map(u=>({...u,uid:'local-'+u.username,password:u.pass}));
-    const q=await this.db.collection('users').where('role','==',role).get();const out=q.docs.map(d=>({uid:d.id,...d.data()}));
-    if(role==='ogrenci'&&this.canManage()){const sq=await this.db.collection('secrets').get();const m={};sq.docs.forEach(d=>m[d.id]=d.data().password);out.forEach(u=>u.password=m[u.uid])}
+    let uq=this.db.collection('users').where('role','==',role);if(!this.isAdmin())uq=uq.where('by','==',this.user.username);const q=await uq.get();const out=q.docs.map(d=>({uid:d.id,...d.data()}));
+    if(role==='ogrenci'&&this.canManage()){if(this.isAdmin()){const sq=await this.db.collection('secrets').get();const m={};sq.docs.forEach(d=>m[d.id]=d.data().password);out.forEach(u=>u.password=m[u.uid])}
+      else await Promise.all(out.map(async u=>{try{const d=await this.db.collection('secrets').doc(u.uid).get();if(d.exists)u.password=d.data().password}catch(e){}}))}
     return out.sort((a,b)=>(a.sinif||'').localeCompare(b.sinif||'','tr')||a.name.localeCompare(b.name,'tr'))},
   async setActive(u,on){if(this.mode==='local'){const d=this._l(),x=d.users.find(y=>y.username===u.username);if(x){x.active=on;x.pending=false}this._ls(d);return}await this.db.collection('users').doc(u.uid).update({active:on,pending:false})},
-  async _delResults(uid){for(let k=0;k<50;k++){const q=await this.db.collection('results').where('uid','==',uid).limit(300).get();if(q.empty)return;const bt=this.db.batch();q.docs.forEach(d=>bt.delete(d.ref));await bt.commit()}},
-  async remove(u){if(this.mode==='local'){const d=this._l();d.users=d.users.filter(y=>y.username!==u.username);d.results=d.results.filter(r=>r.username!==u.username);this._ls(d);return}let resOk=true;try{await this._delResults(u.uid)}catch(e){resOk=false}await this.db.collection('users').doc(u.uid).delete();try{await this.db.collection('secrets').doc(u.uid).delete()}catch(e){}return resOk},
+  async _delResults(uid){for(let k=0;k<50;k++){let rq=this.db.collection('results').where('uid','==',uid);if(this.user&&this.user.role==='ogretmen'&&uid!==this.user.uid)rq=rq.where('by','==',this.user.username);const q=await rq.limit(300).get();if(q.empty)return;const bt=this.db.batch();q.docs.forEach(d=>bt.delete(d.ref));await bt.commit()}},
+  async remove(u){if(this.mode==='local'){const d=this._l();d.users=d.users.filter(y=>y.username!==u.username);d.results=d.results.filter(r=>r.username!==u.username);this._ls(d);return}let resOk=true,authOk=false;try{await this._delResults(u.uid)}catch(e){resOk=false}
+    if(u.password&&u.username){try{if(!this.sec)this.sec=firebase.initializeApp(window.FIREBASE_CONFIG,'ikincil');const c=await this.sec.auth().signInWithEmailAndPassword(u.username+MAILDOM,u.password);await c.user.delete();authOk=true}catch(e){if(e&&e.code==='auth/user-not-found')authOk=true}try{await this.sec.auth().signOut()}catch(e){}}
+    try{await this.db.collection('secrets').doc(u.uid).delete()}catch(e){}await this.db.collection('users').doc(u.uid).delete();return{resOk,authOk}},
+  async backfillBy(){if(this.mode!=='firebase'||!this.isAdmin()||store.get('byfix1'))return;try{const q=await this.db.collection('users').where('role','==','ogrenci').get();for(const d of q.docs){const by=d.data().by;if(!by)continue;const rs=await this.db.collection('results').where('uid','==',d.id).get();const bt=this.db.batch();let n=0;rs.docs.forEach(x=>{if(!x.data().by){bt.update(x.ref,{by});n++}});if(n)await bt.commit()}store.set('byfix1',1)}catch(e){}},
   async deleteSelf(pw){const u=this.user;if(!u||u.role==='yonetici')throw new Error('Yönetici hesabı buradan silinemez');
     if(this.mode==='local'){const d=this._l(),x=d.users.find(y=>y.username===u.username);if(!x||x.hash!==await sha(pw))throw new Error('Şifre yanlış');d.users=d.users.filter(y=>y.username!==u.username);d.results=d.results.filter(r=>r.username!==u.username);this._ls(d);store.set('session',null);this.user=null;return}
     const A=firebase.auth(),cu=A.currentUser;if(!cu)throw new Error('Oturum kapanmış; yeniden giriş yap');
     try{await cu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(cu.email,pw))}catch(e){throw new Error(fbMsg(e))}
     try{await this._delResults(u.uid);try{await this.db.collection('secrets').doc(u.uid).delete()}catch(e){}await this.db.collection('users').doc(u.uid).delete()}catch(e){throw new Error(e&&e.code==='permission-denied'?'Silme şu an tamamlanamadı. Öğretmenine ya da yöneticiye başvur; hesabın onlar tarafından silinir.':fbMsg(e))}
     try{await cu.delete()}catch(e){}this.user=null;try{await A.signOut()}catch(e){}},
-  async record(r){if(!this.user)return;const rec={...r,uid:this.user.uid,username:this.user.username,name:this.user.name,role:this.user.role,sinif:this.user.sinif||'',at:Date.now()};
+  async record(r){if(!this.user)return;const rec={...r,uid:this.user.uid,username:this.user.username,name:this.user.name,role:this.user.role,sinif:this.user.sinif||'',at:Date.now()};const by=this.user.role==='ogrenci'?this.user.by:this.user.username;if(by)rec.by=by;
     if(this.mode==='local'){const d=this._l();d.results.push(rec);if(d.results.length>3000)d.results=d.results.slice(-3000);this._ls(d);return}
     try{await this.db.collection('results').add(rec)}catch(e){}},
   async results(){if(this.mode==='local'){const all=this._l().results;return (this.user.role==='ogrenci'?all.filter(r=>r.username===this.user.username):all).slice().sort((a,b)=>b.at-a.at)}
-    let q=this.db.collection('results');q=this.user.role==='ogrenci'?q.where('uid','==',this.user.uid):q.orderBy('at','desc').limit(1000);const r=await q.get();return r.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at)},
+    let q=this.db.collection('results');q=this.user.role==='ogrenci'?q.where('uid','==',this.user.uid):this.user.role==='ogretmen'?q.where('by','==',this.user.username).limit(1000):q.orderBy('at','desc').limit(1000);const r=await q.get();return r.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at)},
   async logout(){if(this.mode==='firebase')try{await firebase.auth().signOut()}catch(e){}store.set('session',null);this.user=null},
   isAdmin(){return this.user&&this.user.role==='yonetici'},canManage(){return this.user&&(this.user.role==='yonetici'||this.user.role==='ogretmen')}};
 function fbMsg(e){const c=e&&e.code||'';return({'auth/invalid-credential':'Kullanıcı adı ya da şifre yanlış','auth/wrong-password':'Kullanıcı adı ya da şifre yanlış','auth/user-not-found':'Kullanıcı adı ya da şifre yanlış','auth/invalid-email':'Kullanıcı adı geçersiz','auth/email-already-in-use':'Bu kullanıcı adı alınmış','auth/weak-password':'Şifre en az 6 karakter olmalı','auth/network-request-failed':'İnternet bağlantısı yok','auth/too-many-requests':'Çok fazla deneme yapıldı, biraz sonra tekrar dene','permission-denied':'Bu işlem için yetkin yok (Firestore kurallarını kontrol et)','auth/operation-not-allowed':'Firebase’de E-posta/Şifre girişi açılmamış'})[c]||(e&&e.message)||'Bir hata oluştu'}
@@ -1690,7 +1694,7 @@ if(IOS&&!STANDALONE&&!APP&&!store.get('iosx',false)&&!/claude/.test(location.hos
 let gRole=null,gTab='giris',mTab=null;
 const gate=$('#gate'),mgmt=$('#mgmt');
 function renderGate(){const lg=!!AUTH.user;gate.hidden=lg;home.hidden=!lg;document.querySelector('.seg').hidden=!lg;$('#ubar').hidden=!lg;
-  if(lg){const u=AUTH.user;$('#uname').textContent=u.name;$('#urole').textContent=ROLE_TR[u.role]+(u.sinif?' · '+u.sinif:u.okul?' · '+u.okul:'');$('#mgmtBtn').hidden=false;$('#mgmtBtn').textContent=u.role==='yonetici'?'Yönetim':u.role==='ogretmen'?'Öğrenci yönetimi':'Sonuçlarım';renderHome()}
+  if(lg){const u=AUTH.user;$('#uname').textContent=u.name;$('#urole').textContent=ROLE_TR[u.role]+(u.sinif?' · '+u.sinif:u.okul?' · '+u.okul:'');$('#mgmtBtn').hidden=false;$('#accBtn').hidden=false;$('#accBtn').textContent=u.role==='yonetici'?'Gizlilik':'Hesabım';$('#mgmtBtn').textContent=u.role==='yonetici'?'Yönetim':u.role==='ogretmen'?'Öğrenci yönetimi':'Sonuçlarım';renderHome()}
   else drawGateForm();
   $('#modeinfo').textContent=AUTH.mode==='firebase'?'Ortak çevrimiçi veritabanına bağlı: hesaplar ve sonuçlar her cihazda aynı.':AUTH.fbErr?'Ortak veritabanına şu an bağlanılamadı (internet yok olabilir). Şimdilik yalnızca bu cihazdaki hesaplar kullanılıyor.':'Yerel mod: ortak veritabanı (Firebase) henüz bağlanmadı; hesaplar yalnızca bu cihazda saklanır.'}
 function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===gRole)));const box=$('#gformBox');if(!gRole){box.innerHTML='';return}
@@ -1712,6 +1716,7 @@ function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttri
 document.querySelector('.roles').onclick=e=>{const b=e.target.closest('.role');if(!b)return;gRole=b.dataset.r;gTab='giris';drawGateForm()};
 $('#logout').onclick=async()=>{if(cur)close();mgmt.hidden=true;mTab=null;rFilter={u:'',g:''};await AUTH.logout();renderGate();toast('Çıkış yapıldı')};
 $('#mgmtBtn').onclick=()=>{mTab=AUTH.canManage()?(mTab||'ogr'):'sonuc';mgmt.hidden=false;mgmt.scrollTop=0;drawMgmt()};
+$('#accBtn').onclick=()=>{mTab='hesap';mgmt.hidden=false;mgmt.scrollTop=0;drawMgmt()};
 $('#mback').onclick=()=>{mgmt.hidden=true};
 $('#mtabs').onclick=e=>{const t=e.target.closest('button');if(t){mTab=t.dataset.k;drawMgmt()}};
 async function drawMgmt(){const ad=AUTH.isAdmin(),role=AUTH.user.role,tabs=ad?[['ogr','Öğrenciler'],['ogt','Öğretmenler'],['sonuc','Sonuçlar'],['hesap','Gizlilik']]:role==='ogretmen'?[['ogr','Öğrenciler'],['sonuc','Sonuçlar'],['hesap','Hesabım']]:[['sonuc','Sonuçlarım'],['hesap','Hesabım']];
@@ -1737,7 +1742,7 @@ async function drawStudents(b,fresh){const list=await AUTH.listUsers('ogrenci');
   $('#prt',b).onclick=()=>{try{window.print()}catch(e){toast('Bu görünümde yazdırılamıyor; listeyi kopyala')}};
   b.querySelector('tbody')&&(b.querySelector('tbody').onclick=async e=>{const t=e.target.closest('button[data-a]');if(!t)return;const u=list[+t.dataset.i];
     if(t.dataset.a==='tog'){t.disabled=true;try{await AUTH.setActive(u,u.active===false);await drawStudents(b)}catch(err){toast(fbMsg(err))}}
-    else confirmBtn(t,async()=>{try{const ok=await AUTH.remove(u);toast(u.name+' silindi'+(ok===false?' (oyun sonuçları silinemedi)':''));await drawStudents(b)}catch(err){toast(fbMsg(err))}})})}
+    else confirmBtn(t,async()=>{try{const ok=await AUTH.remove(u)||{};const miss=[ok.resOk===false?'oyun sonuçları':'',ok.authOk===false?'giriş hesabı':''].filter(Boolean);toast(u.name+' silindi'+(miss.length?' ('+miss.join(' ve ')+' silinemedi)':''));await drawStudents(b)}catch(err){toast(fbMsg(err))}})})}
 async function drawTeachers(b){const list=(await AUTH.listUsers('ogretmen')).sort((a,c)=>(c.pending?1:0)-(a.pending?1:0));
   b.innerHTML='<div class="box"><h3>Öğretmenler ('+list.length+')</h3><p class="mut" style="margin:0">Öğretmenler “Öğretmen girişi → Hesap oluştur” ile kendi kullanıcı adlarını ve şifrelerini belirler. Yeni hesaplar sen <b>Onayla</b> diyene kadar kapalı kalır; tanımadığın hesapları onaylama, sil. Buradan hesapları kapatabilir ya da silebilirsin.</p>'
    +(list.length?'<div class="scroll"><table class="tbl stack"><thead><tr><th>Ad soyad</th><th>Okul</th><th>Kullanıcı adı</th><th>Kayıt</th><th>Durum</th><th></th></tr></thead><tbody>'+list.map((u,i)=>'<tr class="'+(u.active===false?'pas':'')+'"><td data-l="Ad">'+esc(u.name)+'</td><td data-l="Okul">'+esc(u.okul)+'</td><td data-l="Kullanıcı adı"><code>'+esc(u.username)+'</code></td><td data-l="Kayıt">'+(u.createdAt?new Date(u.createdAt).toLocaleDateString('tr-TR'):'')+'</td><td data-l="Durum">'+(u.pending?'<b>Onay bekliyor</b>':u.active===false?'Kapalı':'Açık')+'</td><td><button class="btn sm'+(u.pending?' pri':'')+'" data-a="tog" data-i="'+i+'">'+(u.pending?'Onayla':u.active===false?'Aç':'Kapat')+'</button> <button class="btn sm" data-a="del" data-i="'+i+'">Sil</button></td></tr>').join('')+'</tbody></table></div>':'<p class="mut">Henüz kayıtlı öğretmen yok.</p>')+'</div>';
@@ -1750,7 +1755,7 @@ function drawAccount(b){const u=AUTH.user,ad=AUTH.isAdmin();
   f.onsubmit=async e=>{e.preventDefault();const pw=new FormData(f).get('p'),m=$('#delm',b),btn=f.querySelector('button');m.textContent='';if(!pw){m.textContent='Şifreni yaz';return}
     confirmBtn(btn,async()=>{btn.disabled=true;btn.textContent='Siliniyor…';try{await AUTH.deleteSelf(pw);if(cur)close();mgmt.hidden=true;mTab=null;rFilter={u:'',g:''};renderGate();toast('Hesabın ve verilerin silindi')}catch(err){m.textContent=err.message;btn.disabled=false;btn.textContent='Hesabımı kalıcı olarak sil'}})}}
 let rFilter={u:'',g:''};
-async function drawResults(b){const me=AUTH.user.role==='ogrenci',all=await AUTH.results(),rs=me?all:all.filter(r=>r.role==='ogrenci');
+async function drawResults(b){if(AUTH.isAdmin())await AUTH.backfillBy();const me=AUTH.user.role==='ogrenci',all=await AUTH.results(),rs=me?all:all.filter(r=>r.role==='ogrenci');
   const per={};rs.forEach(r=>{const p=per[r.username]||(per[r.username]={name:r.name,sinif:r.sinif,n:0,k:0,y:0,b:0,last:0});p.n++;if(r.outcome==='Kazandı')p.k++;else if(r.outcome==='Kaybetti')p.y++;else if(r.outcome==='Berabere')p.b++;p.last=Math.max(p.last,r.at)});
   const games=[...new Set(rs.map(r=>r.gameName))].sort((a,c)=>a.localeCompare(c,'tr'));
   const view=rs.filter(r=>(!rFilter.u||r.username===rFilter.u)&&(!rFilter.g||r.gameName===rFilter.g)).slice(0,300);
