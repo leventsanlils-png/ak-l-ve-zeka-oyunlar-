@@ -1,6 +1,6 @@
 rules_version = '2';
-// İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları (15.12.2026, öğretmen başına ayrım)
-// Yeni öğretmen hesapları kapalı (active:false, pending:true) açılır; yönetici onaylayınca açılır.
+// İnegöl Akıl ve Zekâ Oyunları – Firestore güvenlik kuralları (22.12.2026)
+// Öğretmen hesapları kayıt olunca hemen açılır (yönetici onayı yok); yönetici istediği hesabı kapatabilir.
 // Her öğretmen yalnızca kendi açtığı öğrencileri (by alanı = öğretmenin kullanıcı adı), onların şifrelerini ve sonuçlarını görür.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -20,15 +20,19 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
                     || (isTeacher() && resource.data.by == myName()));
-      // Öğretmen kendi hesabını yalnızca KAPALI (onay bekleyen) olarak açabilir.
-      // Öğrenci hesaplarını yönetici ve onaylı öğretmenler açar; öğretmenin açtığı öğrenci ona bağlanır.
+      // Öğretmen kendi hesabını açar (hemen açık). Öğrenci hesaplarını yönetici ve öğretmenler açar;
+      // öğretmenin açtığı öğrenci ona bağlanır.
       allow create: if (signedIn() && request.auth.uid == uid
-                         && request.resource.data.role == 'ogretmen'
-                         && request.resource.data.active == false)
+                         && request.resource.data.role == 'ogretmen')
                     || (isAdmin() && request.resource.data.role in ['ogrenci', 'yonetici'])
                     || (isTeacher() && request.resource.data.role == 'ogrenci' && request.resource.data.by == myName());
       // Öğretmen yalnızca kendi öğrencisini değiştirebilir; rolünü ve sahibini değiştiremez.
+      // Eskiden onay bekleyen öğretmen, girişte kendi hesabını açabilir (yalnızca active/pending değişir).
+      // Yöneticinin kapattığı hesap (pending yok) kendini açamaz.
       allow update: if isAdmin()
+                    || (signedIn() && request.auth.uid == uid && resource.data.role == 'ogretmen'
+                        && resource.data.pending == true && request.resource.data.active == true
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'pending']))
                     || (isTeacher() && resource.data.role == 'ogrenci' && resource.data.by == myName()
                         && request.resource.data.role == 'ogrenci' && request.resource.data.by == myName());
       // Kullanıcı kendi öğretmen/öğrenci hesabını silebilir (Hesabımı sil).

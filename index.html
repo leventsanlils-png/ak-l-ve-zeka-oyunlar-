@@ -1559,7 +1559,8 @@ const AUTH={mode:'local',user:null,fbErr:false,
     if(this.mode==='local'){
       if(role==='yonetici'){if(username!==ADMIN_USER||await sha(pw)!==ADMIN_HASH)throw new Error('Kullanıcı adı ya da şifre yanlış');this.user={uid:'local-admin',username,name:ADMIN_NAME,role};store.set('session',username);return this.user}
       const u=this._l().users.find(x=>x.username===username);if(!u||u.hash!==await sha(pw))throw new Error('Kullanıcı adı ya da şifre yanlış');
-      if(u.role!==role)throw new Error('Bu bir '+ROLE_TR[u.role].toLocaleLowerCase('tr')+' hesabı; doğru giriş düğmesini seç');if(u.active===false)throw new Error(u.pending?PENDING_MSG:'Bu hesap yönetici tarafından kapatıldı');
+      if(u.role!==role)throw new Error('Bu bir '+ROLE_TR[u.role].toLocaleLowerCase('tr')+' hesabı; doğru giriş düğmesini seç');if(u.active===false&&u.pending&&u.role==='ogretmen'){const d=this._l(),x=d.users.find(y=>y.username===u.username);x.active=true;x.pending=false;this._ls(d);u.active=true}
+      if(u.active===false)throw new Error(u.pending?PENDING_MSG:'Bu hesap yönetici tarafından kapatıldı');
       this.user={...u,uid:'local-'+u.username};store.set('session',username);return this.user}
     const A=firebase.auth(),email=username+MAILDOM;let cred;
     try{cred=await A.signInWithEmailAndPassword(email,pw)}catch(e){
@@ -1569,13 +1570,14 @@ const AUTH={mode:'local',user:null,fbErr:false,
     if(!p&&username===ADMIN_USER){await this.db.collection('users').doc(cred.user.uid).set({username,name:ADMIN_NAME,role:'yonetici',active:true,createdAt:Date.now()});p=await this._profile(cred.user.uid)}
     if(!p){await A.signOut();throw new Error('Bu hesap silinmiş ya da bulunamadı')}
     if(p.role!==role){await A.signOut();throw new Error('Bu bir '+ROLE_TR[p.role].toLocaleLowerCase('tr')+' hesabı; doğru giriş düğmesini seç')}
+    if(p.active===false&&p.pending&&p.role==='ogretmen'){try{await this.db.collection('users').doc(p.uid).update({active:true,pending:false});p.active=true;p.pending=false}catch(e){}}
     if(p.active===false){await A.signOut();throw new Error(p.pending?PENDING_MSG:'Bu hesap yönetici tarafından kapatıldı')}
     this.user=p;return p},
   async registerTeacher({name,okul,username,pw}){username=slug(username);
     if(!name||name.trim().length<3)throw new Error('Adını ve soyadını yaz');if(username.length<3)throw new Error('Kullanıcı adı en az 3 harf olmalı (Türkçe karakter ve boşluk kullanma)');if(username===ADMIN_USER)throw new Error('Bu kullanıcı adı alınmış');if(!pw||pw.length<6)throw new Error('Şifre en az 6 karakter olmalı');
-    const rec={username,name:name.trim(),okul:(okul||'').trim(),role:'ogretmen',active:false,pending:true,createdAt:Date.now()};
-    if(this.mode==='local'){const d=this._l();if(d.users.some(x=>x.username===username))throw new Error('Bu kullanıcı adı alınmış');d.users.push({...rec,hash:await sha(pw)});this._ls(d);return{pending:true}}
-    try{const c=await firebase.auth().createUserWithEmailAndPassword(username+MAILDOM,pw);await this.db.collection('users').doc(c.user.uid).set(rec);await firebase.auth().signOut();return{pending:true}}catch(e){try{await firebase.auth().signOut()}catch(e2){}throw new Error(fbMsg(e))}},
+    const rec={username,name:name.trim(),okul:(okul||'').trim(),role:'ogretmen',active:true,pending:false,createdAt:Date.now()};
+    if(this.mode==='local'){const d=this._l();if(d.users.some(x=>x.username===username))throw new Error('Bu kullanıcı adı alınmış');d.users.push({...rec,hash:await sha(pw)});this._ls(d);return{pending:false}}
+    try{const c=await firebase.auth().createUserWithEmailAndPassword(username+MAILDOM,pw);let pend=false;try{await this.db.collection('users').doc(c.user.uid).set(rec)}catch(e1){pend=true;await this.db.collection('users').doc(c.user.uid).set({...rec,active:false,pending:true})}await firebase.auth().signOut();return{pending:pend}}catch(e){try{await firebase.auth().signOut()}catch(e2){}throw new Error(fbMsg(e))}},
   async createStudent({name,sinif}){if(!this.canManage())throw new Error('Yalnızca yönetici ve öğretmenler öğrenci ekleyebilir');name=(name||'').trim();if(name.length<2)throw new Error('Öğrencinin adını yaz');
     const parts=name.split(/\s+/),base=(slug(parts[0])+(parts.length>1?'.'+slug(parts[parts.length-1]):'')).slice(0,18)||'ogrenci';
     const rec={name,sinif:(sinif||'').trim(),role:'ogrenci',active:true,createdAt:Date.now(),by:this.user.username};
@@ -1703,14 +1705,14 @@ function drawGateForm(){document.querySelectorAll('.role').forEach(b=>b.setAttri
   h+='<h3>'+(reg?'Öğretmen hesabı oluştur':ROLE_TR[gRole]+' girişi')+'</h3>';
   if(reg)h+='<label>Ad soyad<input name="name" autocomplete="name"></label><label>Okul<input name="okul" autocomplete="organization"></label>';
   h+='<label>Kullanıcı adı<input name="u" autocapitalize="none" autocomplete="username" spellcheck="false"></label><label>Şifre<input name="p" type="password" autocomplete="'+(reg?'new-password':'current-password')+'"></label>';
-  if(reg)h+='<label>Şifre tekrar<input name="p2" type="password" autocomplete="new-password"></label><p class="mut" style="margin:0">Kullanıcı adında Türkçe karakter ve boşluk kullanma (örnek: ayse.yilmaz). Şifre en az 6 karakter olsun. Hesabın yönetici onayladıktan sonra açılır.</p>';
+  if(reg)h+='<label>Şifre tekrar<input name="p2" type="password" autocomplete="new-password"></label><p class="mut" style="margin:0">Kullanıcı adında Türkçe karakter ve boşluk kullanma (örnek: ayse.yilmaz). Şifre en az 6 karakter olsun.</p>';
   if(gRole==='ogrenci')h+='<p class="mut" style="margin:0">Kullanıcı adını ve şifreni yöneticiden ya da öğretmeninden al.</p>';
   if(gRole==='ogretmen'&&!reg)h+='<p class="mut" style="margin:0">Hesabın yoksa “Hesap oluştur”a dokun; kullanıcı adını ve şifreni kendin belirlersin.</p>';
   h+='<div class="gmsg" id="gmsg" role="alert"></div><div class="row"><button class="btn pri" type="submit">'+(reg?'Hesabı oluştur':'Giriş yap')+'</button></div></form>';
   box.innerHTML=h;const f=$('#gf');
   f.querySelectorAll('.gtabs button').forEach(b=>b.onclick=()=>{gTab=b.dataset.t;drawGateForm()});
   f.onsubmit=async e=>{e.preventDefault();const m=$('#gmsg'),fd=new FormData(f),btn=f.querySelector('[type=submit]');m.textContent='';btn.disabled=true;const old=btn.textContent;btn.textContent='Bekle…';
-    try{if(reg){if(fd.get('p')!==fd.get('p2'))throw new Error('Şifreler aynı değil');await AUTH.registerTeacher({name:fd.get('name'),okul:fd.get('okul'),username:fd.get('u'),pw:fd.get('p')});gTab='giris';drawGateForm();const m2=$('#gmsg');m2.classList.add('ok');m2.textContent='Hesabın oluşturuldu. Yönetici onayladıktan sonra bu ekrandan giriş yapabilirsin.';SND.play('win');return}else await AUTH.login(gRole,fd.get('u'),fd.get('p'));
+    try{if(reg){if(fd.get('p')!==fd.get('p2'))throw new Error('Şifreler aynı değil');const rr=await AUTH.registerTeacher({name:fd.get('name'),okul:fd.get('okul'),username:fd.get('u'),pw:fd.get('p')});if(rr&&rr.pending){gTab='giris';drawGateForm();const m2=$('#gmsg');m2.classList.add('ok');m2.textContent='Hesabın oluşturuldu. Yönetici onayladıktan sonra bu ekrandan giriş yapabilirsin.';SND.play('win');return}await AUTH.login('ogretmen',fd.get('u'),fd.get('p'))}else await AUTH.login(gRole,fd.get('u'),fd.get('p'));
       gRole=null;renderGate();toast('Hoş geldin, '+AUTH.user.name);SND.play('win')}catch(err){m.textContent=err.message;SND.play('bad')}btn.disabled=false;btn.textContent=old};
   setTimeout(()=>{const i=f.querySelector('input');if(i)i.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:'nearest'})},60)}
 document.querySelector('.roles').onclick=e=>{const b=e.target.closest('.role');if(!b)return;gRole=b.dataset.r;gTab='giris';drawGateForm()};
@@ -1744,7 +1746,7 @@ async function drawStudents(b,fresh){const list=await AUTH.listUsers('ogrenci');
     if(t.dataset.a==='tog'){t.disabled=true;try{await AUTH.setActive(u,u.active===false);await drawStudents(b)}catch(err){toast(fbMsg(err))}}
     else confirmBtn(t,async()=>{try{const ok=await AUTH.remove(u)||{};const miss=[ok.resOk===false?'oyun sonuçları':'',ok.authOk===false?'giriş hesabı':''].filter(Boolean);toast(u.name+' silindi'+(miss.length?' ('+miss.join(' ve ')+' silinemedi)':''));await drawStudents(b)}catch(err){toast(fbMsg(err))}})})}
 async function drawTeachers(b){const list=(await AUTH.listUsers('ogretmen')).sort((a,c)=>(c.pending?1:0)-(a.pending?1:0));
-  b.innerHTML='<div class="box"><h3>Öğretmenler ('+list.length+')</h3><p class="mut" style="margin:0">Öğretmenler “Öğretmen girişi → Hesap oluştur” ile kendi kullanıcı adlarını ve şifrelerini belirler. Yeni hesaplar sen <b>Onayla</b> diyene kadar kapalı kalır; tanımadığın hesapları onaylama, sil. Buradan hesapları kapatabilir ya da silebilirsin.</p>'
+  b.innerHTML='<div class="box"><h3>Öğretmenler ('+list.length+')</h3><p class="mut" style="margin:0">Öğretmenler “Öğretmen girişi → Hesap oluştur” ile kendi kullanıcı adlarını ve şifrelerini belirler. Yeni hesaplar hemen açılır; her öğretmen yalnızca kendi açtığı öğrencileri görür. Tanımadığın bir hesap görürsen buradan kapatabilir ya da silebilirsin.</p>'
    +(list.length?'<div class="scroll"><table class="tbl stack"><thead><tr><th>Ad soyad</th><th>Okul</th><th>Kullanıcı adı</th><th>Kayıt</th><th>Durum</th><th></th></tr></thead><tbody>'+list.map((u,i)=>'<tr class="'+(u.active===false?'pas':'')+'"><td data-l="Ad">'+esc(u.name)+'</td><td data-l="Okul">'+esc(u.okul)+'</td><td data-l="Kullanıcı adı"><code>'+esc(u.username)+'</code></td><td data-l="Kayıt">'+(u.createdAt?new Date(u.createdAt).toLocaleDateString('tr-TR'):'')+'</td><td data-l="Durum">'+(u.pending?'<b>Onay bekliyor</b>':u.active===false?'Kapalı':'Açık')+'</td><td><button class="btn sm'+(u.pending?' pri':'')+'" data-a="tog" data-i="'+i+'">'+(u.pending?'Onayla':u.active===false?'Aç':'Kapat')+'</button> <button class="btn sm" data-a="del" data-i="'+i+'">Sil</button></td></tr>').join('')+'</tbody></table></div>':'<p class="mut">Henüz kayıtlı öğretmen yok.</p>')+'</div>';
   const tb=b.querySelector('tbody');if(tb)tb.onclick=async e=>{const t=e.target.closest('button[data-a]');if(!t)return;const u=list[+t.dataset.i];
     if(t.dataset.a==='tog'){t.disabled=true;try{await AUTH.setActive(u,u.active===false);await drawTeachers(b)}catch(err){toast(fbMsg(err))}}else confirmBtn(t,async()=>{try{await AUTH.remove(u);await drawTeachers(b)}catch(err){toast(fbMsg(err))}})}}
