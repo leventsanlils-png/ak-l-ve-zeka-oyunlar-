@@ -61,6 +61,21 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cpr>div{background:var(--card);color:var(--ink);border-radius:16px;padding:14px;display:grid;gap:10px;text-align:center}
 .cpr span{display:flex;gap:8px}.cpr button{width:clamp(56px,14vw,88px);aspect-ratio:1;border:2px solid var(--line);border-radius:12px;background:#eedcb5;padding:4px}.cpr svg{width:100%;height:100%}
 @media (max-height:560px) and (orientation:landscape){.stage[data-g=satranc] #host,.stage[data-g=matBulmaca] #host{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}.stage[data-g=satranc] .chsb{display:none}.stage[data-g=satranc] .cml{display:none}.stage[data-g=satranc] .cbtn{order:4}.stage[data-g=satranc] .cbtn,.stage[data-g=matBulmaca] .pz{flex-direction:column;flex-wrap:nowrap;width:auto;max-width:170px}.stage[data-g=satranc] .cbw,.stage[data-g=matBulmaca] .cbw{margin:0}}
+.mfw{display:flex;gap:3%;align-items:center;justify-content:center;width:var(--bw);margin:0 auto}
+.mfcard{flex:0 0 31%}.mfboard{flex:0 0 66%}
+.mfl{display:block;font-weight:800;font-size:13px;color:var(--mut);text-align:center;margin-bottom:4px}
+.mfc{background:#f08a24;padding:7%;border-radius:14px;box-shadow:0 5px 12px rgba(0,0,0,.2)}.mfc svg{display:block;width:100%;background:#fff;border-radius:4px}
+.mfb{background:linear-gradient(160deg,#ead2a0,#c9a062);padding:5%;border-radius:18px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.14),0 6px 16px rgba(0,0,0,.22)}
+.mfb svg{display:block;width:100%;background:#f3e2bc;border-radius:6px;cursor:pointer;touch-action:manipulation}
+.mftray{display:flex;gap:8px;justify-content:center;width:var(--bw);margin:12px auto 0}
+.mftray button{flex:1;max-width:170px;display:grid;justify-items:center;align-content:center;gap:3px;padding:8px 4px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font-size:13px;min-height:96px}
+.mftray button[aria-pressed=true]{border-color:#1e7a43;box-shadow:0 0 0 3px rgba(30,122,67,.28);background:#eaf5ee;color:#14271f}
+.mftray button:disabled{opacity:.3}
+.mftray .mfp{height:52px;width:auto;max-width:92%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.mftray small{font-weight:800;color:var(--mut);font-size:12px}
+.mfctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+@media (max-width:640px){.mftray{gap:5px}.mftray button{min-height:74px;font-size:11px;padding:6px 2px;border-radius:12px}.mftray .mfp{height:36px}.mfctl .btn{padding:8px 10px;font-size:13px}.mfl{font-size:11px}}
+@media (max-height:560px) and (orientation:landscape){.stage[data-g=motif] .pza{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:14px;align-items:center;justify-content:center}.stage[data-g=motif] .mfw{grid-row:1/3}.stage[data-g=motif] .mftray{width:auto;display:grid;grid-template-columns:repeat(2,86px);margin:0;align-self:end}.stage[data-g=motif] .mftray button{min-height:0;padding:4px 2px;gap:0}.stage[data-g=motif] .mftray .mfp{height:30px}.stage[data-g=motif] .mftray b{display:none}.stage[data-g=motif] .mfctl{display:grid;grid-template-columns:repeat(2,86px);gap:6px;margin-top:8px;align-self:start}.stage[data-g=motif] .mfctl .btn{padding:6px 4px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -1308,30 +1323,119 @@ function mtSvg(c,col){if(!c)return '<svg viewBox="0 0 10 10" aria-hidden="true">
   if(t===0)p='<rect width="10" height="10"/>';else if(t===1)p='<polygon points="0,0 10,0 0,10"/>';else if(t===2)p='<path d="M0 0H10A10 10 0 0 1 0 10Z"/>';else p='<rect width="10" height="5"/>';
   return '<svg viewBox="0 0 10 10" aria-hidden="true"><g fill="'+col+'" transform="rotate('+k*90+' 5 5)">'+p+'</g></svg>'}
 const mtKey=c=>!c?'-':c[0]===0?'K':c[0]+':'+c[1];
-G.motif={name:'Motif',desc:'16 şekil parçasıyla karttaki motifi ilk sen kur',kind:'puzzle',fit:{k:.66,wf:1.05},
-opts:[{k:'col',c:[['kirmizi','Kırmızı set'],['mavi','Mavi set'],['yesil','Yeşil set'],['mor','Mor set']]},{k:'check',c:[['auto','Otomatik kontrol'],['bit','Turnuva: Bitirdim']]},{k:'time',c:[[0,'Süresiz'],[180,'3 dk'],[900,'15 dk']]}],
-rules:['Her oyuncunun bir tablası (4×4) ve 16 şekil parçası vardır: kare, üçgen, çeyrek daire ve yarım kare.','Görev kartındaki motifi, bütün parçaları kullanarak tablanda kur. Kart çevrilmez; motif, kartın sana bakan duruşuyla aynı olmalıdır.','Alttaki kutudan bir parça türü seç, sonra tabladaki kareye dokun. Aynı türle aynı kareye tekrar dokunursan parça 90° döner. “Al” aracıyla parçayı kutuya geri koyarsın.','Bazı motiflerin birden fazla çözümü vardır; parçaların nerede kullanıldığına değil, motifin kartla birebir aynı olmasına bakılır.','Motifi ilk doğru kuran kartın 1 puanını alır. Turnuvada bir tur 3 karttır.','Turnuva ayarında bitince “Bitirdim”e basarsın. Bitmeden ya da bütün parçaları kullanmadan “Bitirdim” demek uyarı sayılır; 2 uyarı turu kaybettirir. Süreli oyunda son 1 dakika hatırlatılır; süre biterse o kart kimseye sayılmaz.'],
-tip:'İpucu: Önce tam dolu kareleri yerleştir, sonra üçgen ve çeyrek dairelerin yönüne bak.',
-init(host,o,api){return puzzleShell(host,o,api,{cards:3,goal:'Karttaki motifi kur',
-  card(l){const set=l===0?[0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1]:l===1?[0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3]:[0,0,1,1,1,1,1,1,2,2,2,2,3,3,3,3];return{t:shuffle(set.slice()).map(t=>[t,t===0?0:rnd(4)]),set}},
-  cpu(card,l){return 10+16*[3.6,2.6,1.8][l]},
+/* ================= MOTİF (gerçek set: 4 üçgen, 4 kare, 4 paralelkenar, 4 yamuk) =================
+   Tahta 4×4 kare; her kare 4 çeyrek üçgene bölünür (q: 0 üst, 1 sağ, 2 alt, 3 sol).
+   Parça = çeyreklerin listesi [satır, sütun, çeyrek, renk] ('g' yeşil, 'w' beyaz).
+   A yüzü desenli yüzdür; B yüzü parçanın ters çevrilmiş (aynalanmış) hâlidir. */
+const MF_T=['ucgen','kare','para','yamuk'],MF_N={ucgen:'Üçgen',kare:'Kare',para:'Paralelkenar',yamuk:'Yamuk'},MF_NS={ucgen:'Üçgen',kare:'Kare',para:'Paralel&shy;kenar',yamuk:'Yamuk'};
+const MF_BASE={
+  ucgen:{A:[[0,0,0,'g'],[0,0,1,'g']],B:'w'},
+  kare:{A:[[0,0,0,'g'],[0,0,1,'g'],[0,0,2,'w'],[0,0,3,'w']],B:'g'},
+  para:{A:[[0,0,1,'g'],[0,0,2,'g'],[0,1,0,'w'],[0,1,3,'w']],B:'w'},
+  yamuk:{A:[[0,0,2,'w'],[0,0,3,'w'],[1,0,0,'w'],[1,0,3,'w'],[1,0,1,'g'],[1,0,2,'g']],B:'w'}};
+const mfRot=qs=>qs.map(([r,c,q,k])=>[c,-r,(q+1)%4,k]);
+const mfMir=qs=>qs.map(([r,c,q,k])=>[r,-c,[0,3,2,1][q],k]);
+function mfNorm(qs){const r0=Math.min(...qs.map(x=>x[0])),c0=Math.min(...qs.map(x=>x[1]));return qs.map(([r,c,q,k])=>[r-r0,c-c0,q,k]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2])}
+const MF_OR={};
+for(const t of MF_T){const out=[],seen=new Set();
+  for(const face of[0,1]){let qs=face?mfMir(MF_BASE[t].A).map(x=>[x[0],x[1],x[2],MF_BASE[t].B]):MF_BASE[t].A;
+    for(let k=0;k<4;k++){const n=mfNorm(qs),key=n.map(x=>x.join('')).join('|');if(!seen.has(key)){seen.add(key);out.push({face,rot:k,qs:n})}qs=mfRot(qs)}}
+  MF_OR[t]=out}
+const mfIdx=(r,c,q)=>(r*4+c)*4+q;
+/* Rastgele kart: 16 parçanın hepsiyle tahtayı tam dolduran bir yerleşim üretir. */
+function mfCard(){
+  for(let tries=0;tries<40;tries++){const occ=Array(64).fill(-1),left={ucgen:4,kare:4,para:4,yamuk:4},out=[];let nodes=0;
+    const rec=()=>{const f=occ.indexOf(-1);if(f<0)return true;if(++nodes>4000)return false;const r=f>>4,c=(f>>2)&3,q=f&3;
+      const opts=[];for(const t of MF_T)if(left[t])for(const o of MF_OR[t])for(const a of o.qs)if(a[2]===q)opts.push([t,o,a]);
+      shuffle(opts);
+      for(const[t,o,a]of opts){const dr=r-a[0],dc=c-a[1],cells=o.qs.map(x=>[x[0]+dr,x[1]+dc,x[2],x[3]]);
+        if(cells.some(x=>x[0]<0||x[0]>3||x[1]<0||x[1]>3||occ[mfIdx(x[0],x[1],x[2])]>=0))continue;
+        cells.forEach(x=>occ[mfIdx(x[0],x[1],x[2])]=out.length);out.push({t,oi:MF_OR[t].indexOf(o),cells});left[t]--;
+        if(rec())return true;out.pop();left[t]++;cells.forEach(x=>occ[mfIdx(x[0],x[1],x[2])]=-1)}
+      return false};
+    if(rec()){const col=Array(64).fill('w'),own=Array(64).fill(-1);out.forEach((p,i)=>p.cells.forEach(x=>{col[mfIdx(x[0],x[1],x[2])]=x[3];own[mfIdx(x[0],x[1],x[2])]=i}));
+      const g=col.filter(x=>x==='g').length;if(g<20||g>32)continue;return{col,own,sol:out}}}
+  return null}
+const MF_G='#1e7a43',MF_W='#fbfbf8';
+function mfQuad(r,c,q,S){const x=c*S,y=r*S,cx=x+S/2,cy=y+S/2,P=[[x,y],[x+S,y],[x+S,y+S],[x,y+S]],a=P[q],b=P[(q+1)%4];return cx+','+cy+' '+a[0]+','+a[1]+' '+b[0]+','+b[1]}
+/* Çeyreğin üç kenarı: [komşu çeyrek indeksi ya da -1, x1,y1,x2,y2] */
+function mfEdges(r,c,q,S){const x=c*S,y=r*S,cx=x+S/2,cy=y+S/2,P=[[x,y],[x+S,y],[x+S,y+S],[x,y+S]],a=P[q],b=P[(q+1)%4];
+  const nb=[[r-1,c,2],[r,c+1,3],[r+1,c,0],[r,c-1,1]][q],out=nb[0]>=0&&nb[0]<4&&nb[1]>=0&&nb[1]<4?mfIdx(nb[0],nb[1],nb[2]):-1;
+  return[[out,a[0],a[1],b[0],b[1]],[mfIdx(r,c,(q+3)%4),cx,cy,a[0],a[1]],[mfIdx(r,c,(q+1)%4),cx,cy,b[0],b[1]]]}
+/* Tahta / kart çizimi. col: 64 renk (null = boş), own: parça numaraları (sınır çizgileri için) */
+function mfSvg(col,own,o){o=o||{};const S=100;let s='<svg viewBox="-4 -4 408 408" class="'+(o.cls||'')+'">';
+  if(!o.card){for(let i=0;i<16;i++){const x=(i&3)*S,y=(i>>2)*S;s+='<rect x="'+(x+7)+'" y="'+(y+7)+'" width="86" height="86" rx="6" fill="none" stroke="#b98d55" stroke-width="2" stroke-dasharray="7 6" opacity=".6"/>'}}
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++)for(let q=0;q<4;q++){const i=mfIdx(r,c,q),k=col[i];if(!k)continue;
+    s+='<polygon points="'+mfQuad(r,c,q,S)+'" fill="'+(o.card?(k==='g'?'#111':'#fff'):(k==='g'?MF_G:MF_W))+'" stroke="'+(o.card?(k==='g'?'#111':'#fff'):(k==='g'?MF_G:MF_W))+'" stroke-width="1"/>'}
+  if(own){let e='';for(let r=0;r<4;r++)for(let c=0;c<4;c++)for(let q=0;q<4;q++){const i=mfIdx(r,c,q);if(own[i]<0||own[i]==null)continue;
+      for(const[n,x1,y1,x2,y2]of mfEdges(r,c,q,S)){if(n>=0&&own[n]===own[i])continue;if(n>=0&&own[n]>=0&&n<i)continue;e+='M'+x1+' '+y1+'L'+x2+' '+y2}}
+    s+='<path d="'+e+'" fill="none" stroke="'+(o.card?'#9a9a9a':'#2b2118')+'" stroke-width="'+(o.card?3:3.5)+'" stroke-linecap="round"'+(o.card?' stroke-dasharray="8 7"':'')+'/>'}
+  if(o.mark!=null){const r=o.mark>>2,c=o.mark&3;s+='<rect x="'+(c*S+3)+'" y="'+(r*S+3)+'" width="94" height="94" rx="8" fill="none" stroke="#f2a33a" stroke-width="6"/>'}
+  return s+'</svg>'}
+function mfPieceSvg(o,big){const qs=o.qs,R=1+Math.max(...qs.map(x=>x[0])),C=1+Math.max(...qs.map(x=>x[1])),S=100;
+  let s='<svg viewBox="-6 -6 '+(C*S+12)+' '+(R*S+12)+'" class="mfp'+(big?' big':'')+'" aria-hidden="true">',e='';
+  const own=new Map(qs.map(x=>[x[0]+','+x[1]+','+x[2],1]));
+  for(const[r,c,q,k]of qs){s+='<polygon points="'+mfQuad(r,c,q,S)+'" fill="'+(k==='g'?MF_G:MF_W)+'" stroke="'+(k==='g'?MF_G:MF_W)+'"/>';
+    for(const[n,x1,y1,x2,y2]of mfEdges(r,c,q,S)){const nr=n<0?null:[n>>4,(n>>2)&3,n&3];if(nr&&own.has(nr.join(',')))continue;
+      // komşu tahta dışında da olsa parça dışı sayılır; parça içindeki komşuyu kontrol et
+      e+='M'+x1+' '+y1+'L'+x2+' '+y2}}
+  return s+'<path d="'+e+'" fill="none" stroke="#2b2118" stroke-width="7" stroke-linejoin="round"/></svg>'}
+
+G.motif={name:'Motif',desc:'16 ahşap parçayla karttaki deseni ilk sen kur',kind:'puzzle',fit:{k:.66,wf:1.05},
+opts:[{k:'check',c:[['auto','Otomatik kontrol'],['bit','Turnuva: Bitti!']]},{k:'time',c:[[0,'Süresiz'],[180,'3 dk'],[300,'5 dk']]}],
+rules:['Amaç: karttaki deseni ahşap parçalarla tahtada aynen kurmak. Kartta siyah görünen yerler tahtada yeşil olur. Kolay seviyede kartta parçaların sınırları kesik çizgiyle gösterilir.',
+'Her oyuncunun 4×4 tahtası ve 16 parçası vardır: 4 üçgen, 4 kare, 4 paralelkenar, 4 yamuk. Parçaların iki yüzü farklıdır; ters çevirince desen değişir. 16 parçanın hepsi kullanılır.',
+'Deseni kartı gördüğün cepheden kurmalısın; kart çevrilmez. Ama ahşap tahtayı çevirebilirsin (Tahtayı çevir).',
+'Alttan bir parça seç; Döndür ve Ters çevir ile yönünü ayarla, sonra tahtada koymak istediğin yere dokun. Parça dokunduğun yere oturur. Tahtadaki bir parçaya dokunursan parça eline geri gelir.',
+'Her maçta üç kart gösterilir; iki kartı alan maçı kazanır. Hızlı yapmak kadar doğru yapmak da önemlidir.',
+'Turnuva ayarında deseni bitiren “Bitti!” der. Desen karta uymuyorsa uyarı alırsın; 2 uyarı maçı kaybettirir.'],
+tip:'Taktik: Önce kartın köşelerine ve kenarlarına bak; büyük beyaz alanlar çoğunlukla yamuk ve paralelkenarın beyaz yüzüdür. Sürekli tekrar etmek en iyi çalışmadır!',
+init(host,o,api){return puzzleShell(host,o,api,{cards:3,goal:'Karttaki deseni kur',
+  card(l){return mfCard()},
+  cpu(card,l){return[300,190,120][l]||190},
   mount(area,card,done,api,o){
-    const col=MTCOL[o.col]||MTCOL.kirmizi,cnt=[0,0,0,0];card.set.forEach(t=>cnt[t]++);
-    let g=Array(16).fill(null),tool=card.set.includes(0)?0:1,h=[];
-    const left=t=>cnt[t]-g.filter(c=>c&&c[0]===t).length;
-    const want=card.t.map(mtKey).join(',');const ok=()=>g.every(c=>c)&&g.map(mtKey).join(',')===want;
-    area.innerHTML='<div class="pw"><div class="cardbox">Görev kartı<div class="mtf card">'+card.t.map(c=>'<span>'+mtSvg(c,col)+'</span>').join('')+'</div></div><div class="cardbox">Senin tablan<div class="mtf play"></div></div></div><div class="mtools"></div>';
-    const pg=$('.mtf.play',area),tl=$('.mtools',area);
-    function draw(){pg.innerHTML=g.map((c,i)=>'<button data-i="'+i+'" aria-label="Kare '+(i+1)+(c?', '+MTN[c[0]]:', boş')+'">'+mtSvg(c,col)+'</button>').join('');
-      tl.innerHTML=[0,1,2,3].filter(t=>cnt[t]).map(t=>'<button data-t="'+t+'" aria-pressed="'+(tool===t)+'">'+mtSvg([t,0],col)+MTN[t]+' ('+left(t)+')</button>').join('')+'<button data-t="9" aria-pressed="'+(tool===9)+'"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" stroke="#888" stroke-width="1.6"/></svg>Al</button>'}
-    pg.onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,c=g[i];
-      if(tool===9){if(c){h.push(g.slice());g[i]=null;api.snd('tap');draw()}return}
-      if(c&&c[0]===tool){if(tool===0)return;h.push(g.slice());g[i]=[tool,(c[1]+1)%4];api.snd('tap');draw();if(ok())done();return}
-      if(left(tool)<=0){api.snd('bad');return api.toast(MTN[tool]+' parçası kalmadı; önce birini “Al” ile geri koy')}
-      h.push(g.slice());g[i]=[tool,0];api.snd('drop');draw();
-      if(g.every(x=>x)){if(ok())done();else if(o.check!=='bit')api.toast('Motif karta uymadı; parçaya tekrar dokunup döndür')}};
-    tl.onclick=e=>{const b=e.target.closest('button');if(!b)return;tool=+b.dataset.t;draw()};
-    draw();return{undo(){if(h.length){g=h.pop();draw()}},check:ok};
+    const lvl=+o.lvl||0;
+    let place=[],sel='ucgen',orient={ucgen:0,kare:0,para:0,yamuk:0},hist=[],rotN=0,hint=null;
+    const used=t=>place.filter(p=>p.t===t).length;
+    const grid=()=>{const col=Array(64).fill(null),own=Array(64).fill(-1);place.forEach((p,i)=>p.cells.forEach(x=>{const j=mfIdx(x[0],x[1],x[2]);col[j]=x[3];own[j]=i}));return{col,own}};
+    const ok=()=>{if(place.length!==16)return false;const{col}=grid();return col.every((k,i)=>k===card.col[i])};
+    area.innerHTML='<div class="mfw"><div class="mfcard"><span class="mfl">Görev kartı</span><div class="mfc">'+mfSvg(card.col,lvl===0?card.own:null,{card:1})+'</div></div>'+
+      '<div class="mfboard"><span class="mfl">Senin tahtan</span><div class="mfb"></div></div></div>'+
+      '<div class="mftray"></div><div class="mfctl"><button class="btn mrot">↻ Döndür</button><button class="btn mflip">⇄ Ters çevir</button><button class="btn mbrd" title="Tahtayı çevir">⟳ Tahta</button><button class="btn mclr" title="Tahtayı boşalt">✕ Boşalt</button></div>';
+    const bd=$('.mfb',area),tr=$('.mftray',area);
+    function draw(){const{col,own}=grid();bd.innerHTML=mfSvg(col,own,{cls:'mfsv',mark:hint});
+      tr.innerHTML=MF_T.map(t=>{const n=4-used(t);return'<button data-t="'+t+'" aria-pressed="'+(sel===t)+'"'+(n?'':' disabled')+' aria-label="'+MF_N[t]+', '+n+' kaldı">'+mfPieceSvg(MF_OR[t][orient[t]])+'<b>'+MF_NS[t]+'</b><small>×'+n+'</small></button>'}).join('');
+      api.status(place.length===16?(ok()?'Desen tamam!':(o.check==='bit'?'Hazırsan “Bitti!” de':'Desen karta uymadı; parçalara dokunup düzelt')):'Kalan parça: '+(16-place.length)+' · '+MF_N[sel]+' seçili')}
+    function cellQuarter(e){const svg=$('svg',bd),pt=svg.getBoundingClientRect(),sx=(e.clientX-pt.left)/pt.width*408-4,sy=(e.clientY-pt.top)/pt.height*408-4;
+      if(sx<0||sy<0||sx>=400||sy>=400)return null;const c=Math.floor(sx/100),r=Math.floor(sy/100),dx=sx-c*100-50,dy=sy-r*100-50;
+      const q=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);return[r,c,q]}
+    function tryPlace(t,o2,r,c,q){const occ=grid().own;
+      const cand=o2.qs.filter(a=>a[2]===q).concat(o2.qs.filter(a=>a[2]!==q));
+      for(const a of cand){const dr=r-a[0],dc=c-a[1],cells=o2.qs.map(x=>[x[0]+dr,x[1]+dc,x[2],x[3]]);
+        if(cells.some(x=>x[0]<0||x[0]>3||x[1]<0||x[1]>3||occ[mfIdx(x[0],x[1],x[2])]>=0))continue;
+        if(!cells.some(x=>x[0]===r&&x[1]===c))continue;
+        return cells}
+      return null}
+    bd.onclick=e=>{const hit=cellQuarter(e);if(!hit)return;const[r,c,q]=hit,{own}=grid(),i=own[mfIdx(r,c,q)];hint=null;
+      if(i>=0){const p=place[i];hist.push(place.slice());place.splice(i,1);sel=p.t;orient[p.t]=p.oi;api.snd('tap');return draw()}
+      if(used(sel)>=4){api.snd('bad');return api.toast(MF_N[sel]+' parçaların bitti; başka bir parça seç')}
+      const o2=MF_OR[sel][orient[sel]],cells=tryPlace(sel,o2,r,c,q);
+      if(!cells){api.snd('bad');return api.toast('Parça buraya sığmıyor; döndür ya da başka yere koy')}
+      hist.push(place.slice());place.push({t:sel,oi:orient[sel],cells});api.snd('drop');
+      if(used(sel)>=4){const nx=MF_T.find(t=>used(t)<4);if(nx)sel=nx}
+      draw();if(place.length===16){if(ok())done();else if(o.check!=='bit'){api.snd('bad');api.toast('Desen karta uymadı; yanlış parçaya dokunup geri al')}}};
+    tr.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const t=b.dataset.t;
+      if(sel===t){orient[t]=(orient[t]+1)%MF_OR[t].length}sel=t;api.snd('tap');draw()};
+    const rotate=()=>{const o2=MF_OR[sel][orient[sel]],face=o2.face,list=MF_OR[sel];let k=orient[sel];
+      for(let n=1;n<=list.length;n++){const j=(k+n)%list.length;if(list[j].face===face){orient[sel]=j;break}}api.snd('tap');draw()};
+    $('.mrot',area).onclick=rotate;
+    $('.mflip',area).onclick=()=>{const list=MF_OR[sel],cur=list[orient[sel]],j=list.findIndex(x=>x.face!==cur.face);if(j>=0)orient[sel]=j;api.snd('tap');draw()};
+    $('.mbrd',area).onclick=()=>{hist.push(place.slice());place=place.map(p=>({...p,cells:p.cells.map(([r,c,q,k])=>[c,3-r,(q+1)%4,k])}));rotN=(rotN+1)%4;
+      api.snd('tap');draw();const nb=$('svg',bd);nb.style.transition='none';nb.style.transform='rotate(-90deg)';requestAnimationFrame(()=>{nb.style.transition='transform .35s';nb.style.transform=''});
+      if(place.length===16&&ok())done()};
+    $('.mclr',area).onclick=()=>{if(!place.length)return;hist.push(place.slice());place=[];api.snd('tap');draw()};
+    draw();
+    return{undo(){if(hist.length){place=hist.pop();draw()}},check:ok};
   }},'motif')}};
 
 /* ================= ICONS ================= */
@@ -1532,7 +1636,7 @@ hanoi:()=>'<rect x="4" y="64" width="72" height="8" rx="3" fill="#a86d33"/><rect
 koridor:()=>{let s='<rect x="4" y="4" width="72" height="72" rx="10" fill="#5b3a1e"/>';for(let k=0;k<25;k++)s+='<rect x="'+(8+(k%5)*13.6)+'" y="'+(8+(k/5|0)*13.6)+'" width="11" height="11" rx="2" fill="#e8c58e"/>';return s+'<rect x="19" y="32.5" width="25" height="3" rx="1.5" fill="#f2b84b"/><rect x="46.5" y="35" width="3" height="25" rx="1.5" fill="#f2b84b"/><circle cx="40" cy="68" r="4.5" fill="#d63d16"/><circle cx="40" cy="13.5" r="4.5" fill="#111"/>'},
 kendoku:()=>'<rect x="6" y="6" width="68" height="68" rx="6" fill="#fffaf0" stroke="#14271f" stroke-width="4"/><g stroke="#14271f" stroke-width="1.5"><line x1="23" y1="6" x2="23" y2="74"/><line x1="40" y1="6" x2="40" y2="74"/><line x1="57" y1="6" x2="57" y2="74"/><line x1="6" y1="23" x2="74" y2="23"/><line x1="6" y1="40" x2="74" y2="40"/><line x1="6" y1="57" x2="74" y2="57"/></g><g stroke="#14271f" stroke-width="4"><line x1="40" y1="6" x2="40" y2="40"/><line x1="6" y1="40" x2="57" y2="40"/><line x1="57" y1="23" x2="57" y2="74"/></g><text x="9" y="16" font-size="8" font-weight="800" fill="#1f6b4f">7+</text><text x="43" y="16" font-size="8" font-weight="800" fill="#1f6b4f">6×</text><text x="10" y="35" font-size="13" font-weight="800" fill="#14271f">3</text><text x="27" y="35" font-size="13" font-weight="800" fill="#14271f">4</text>',
 hafiza:()=>'<rect x="6" y="8" width="30" height="38" rx="5" fill="#fffaf0"/><circle cx="21" cy="27" r="9" fill="#e4572e"/><rect x="44" y="8" width="30" height="38" rx="5" fill="#fffaf0"/><circle cx="59" cy="27" r="9" fill="#e4572e"/><rect x="6" y="52" width="30" height="22" rx="5" fill="#174f3b" stroke="#f2b84b" stroke-width="2"/><rect x="44" y="52" width="30" height="22" rx="5" fill="#174f3b" stroke="#f2b84b" stroke-width="2"/>',
-motif:()=>{const C='#d63d16',cells=[[0,0],[1,1],[2,2],[1,0],[3,3],[0,0],[2,1],[1,3],[2,0],[0,0],[1,2],[3,0],[1,1],[2,3],[0,0],[3,2]];let s='<rect x="4" y="4" width="72" height="72" rx="10" fill="#c98a4b"/>';cells.forEach(([t,k],i)=>{const x=9+(i%4)*16,y=9+(i/4|0)*16;s+='<svg x="'+x+'" y="'+y+'" width="15" height="15"><rect width="15" height="15" fill="#f7ecd6"/>'+mtSvg([t,k],C).replace('<svg viewBox="0 0 10 10" aria-hidden="true">','<svg viewBox="0 0 10 10" width="15" height="15">')+'</svg>'});return s},
+motif:()=>{const P='TL BR TR LB TL RB RT LB BR TL LB TR RB LT TR BL'.split(' '),col=[];for(let k=0;k<16;k++){for(let q=0;q<4;q++)col.push(P[k].includes('TRBL'[q])?'g':'w')}return '<rect x="4" y="4" width="72" height="72" rx="10" fill="#d9b981"/>'+mfSvg(col,null,{}).replace('<svg viewBox','<svg x="9" y="9" width="62" height="62" viewBox')},
 hedef4:()=>{let s='<rect x="4" y="10" width="72" height="62" rx="10" fill="#1d4fa3"/>';const m='0000000000100002210001221';for(let k=0;k<25;k++){const v=m[k];s+='<circle cx="'+(16+(k%5)*12)+'" cy="'+(20+(k/5|0)*11.5)+'" r="4.6" fill="'+(v==='1'?'#e4572e':v==='2'?'#f2b84b':'#f4efe3')+'"/>'}return s}};
 
 /* ================= HESAPLAR VE ORTAK VERİTABANI ================= */
