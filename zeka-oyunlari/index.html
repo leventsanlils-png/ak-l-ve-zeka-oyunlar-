@@ -522,6 +522,23 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 const $=(s,r=document)=>r.querySelector(s);
 const rnd=n=>Math.floor(Math.random()*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---- ortak yapay zekâ: süre sınırlı, derinleşerek düşünme (Zor / Usta) ---- */
+const AIT={dl:Infinity,n:0};
+function aiChk(){if((++AIT.n&127)===0&&performance.now()>AIT.dl)throw AIT}
+const AI_MS=[0,0,1500,3000];/* Zor ≈ 1,5 sn, Usta ≈ 3 sn düşünür; en az AI_MIN hamle ileriyi her zaman hesaplar */
+const AI_MIN=[0,0,5,6],AI_HARD=[0,0,6000,9000];
+function aiDeep(ms,mvs,score,d0,d1,win,lvl,rb){
+  let best=mvs[0],order=mvs.slice();AIT.last=0;const t0=performance.now(),mn=Math.min(d1,AI_MIN[lvl]||0);AIT.n=0;
+  AIT.dl=t0+(mn>=d0?AI_HARD[lvl]||ms:ms);
+  try{for(let d=d0;d<=d1;d++){let bs=-Infinity,bm=null;const sc=[];
+      try{for(const m of order){const v=score(m,d,bs);sc.push([v,m]);if(v>bs){bs=v;bm=m}}}
+      catch(e){if(e!==AIT)throw e;if(bm)best=bm;break}
+      best=bm;AIT.last=d;order=sc.sort((x,y)=>y[0]-x[0]).map(x=>x[1]);if(rb&&order.length>rb)order.length=rb;
+      if(bs>=win||bs<=-win||order.length<2)break;
+      if(d>=mn)AIT.dl=t0+ms;
+      const used=performance.now()-t0;if(d>=mn&&used>ms*.5)break}
+  }finally{AIT.dl=Infinity}
+  return best}
 const store={get(k,d){try{const v=localStorage.getItem('izo_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('izo_'+k,JSON.stringify(v))}catch(e){}}};
 const fmt=t=>t.toFixed(1).replace('.',',');
 const clockFmt=t=>{const s=Math.floor(t);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -543,7 +560,7 @@ function pWin(b){const w=pWinLines(b);return w[1]&&w[2]?3:w[1]?1:w[2]?2:0}
 const PW=[0,1,6,40,300,1e5];
 function pEval(b,me){let s=0;for(const L of PL){let a=0,d=0;for(const i of L){if(b[i]===me)a++;else if(b[i])d++}if(a&&!d)s+=PW[a];else if(d&&!a)s-=PW[d]*1.3}return s}
 function pMoves(b,p){const out=[];for(let i=0;i<36;i++)if(!b[i]){const nb=b.slice();nb[i]=p;if(pWin(nb)){out.push({i,q:-1,b:nb});continue}for(let q=0;q<4;q++)for(const cw of[1,0])out.push({i,q,cw,b:rotQ(nb,q,cw)})}return out}
-function pAI(b,me,lvl){
+function pAI0(b,me,lvl){
   const op=3-me,ms=shuffle(pMoves(b,me));let best=ms[0],bs=-Infinity;
   for(const m of ms){
     const w=pWin(m.b);if(w===me)return m;
@@ -557,6 +574,21 @@ function pAI(b,me,lvl){
   }
   return best;
 }
+function pO4(b,x){for(const L of PL){let a=0,e=0;for(const i of L){if(b[i]===x)a++;else if(!b[i])e++}if(a===4&&e===1)return true}return false}
+function pThreat(b,x){let c=0;for(const v of b)if(v===x)c++;if(c<4)return false;if(pO4(b,x))return true;for(let q=0;q<4;q++)for(const cw of[1,0]){const r=rotQ(b,q,cw);if(pO4(r,x)||pWinLines(r)[x])return true}return false}
+function pLeaf(b,nx,me){return pThreat(b,nx)?(nx===me?5e5:-5e5):pEval(b,me)}
+function pNode(b,p,me,d,a,bt,W){aiChk();const s=p===me?1:-1,ms=pMoves(b,p);if(!ms.length)return 0;
+  if(d<=1){let best=-s*Infinity;for(const m of ms){const w=pWin(m.b);const v=w===p?s*(1e6+d):w===3?0:w?-s*(1e6+d):pLeaf(m.b,3-p,me);
+      if(s>0){if(v>best)best=v;if(best>=bt)return best}else{if(v<best)best=v;if(best<=a)return best}}return best}
+  const ks=[];for(const m of ms){const w=pWin(m.b);if(w===p)return s*(1e6+d);ks.push({b:m.b,t:w,v:w===3?0:w?-s*(1e6+d):pLeaf(m.b,3-p,me)})}
+  ks.sort((x,y)=>s*(y.v-x.v));let best=-s*Infinity,n=0;
+  for(const k of ks){let v;if(k.t)v=k.v;else{if(n>=W)continue;n++;v=pNode(k.b,3-p,me,d-1,a,bt,W)}
+    if(s>0){if(v>best)best=v;if(v>a)a=v}else{if(v<best)best=v;if(v<bt)bt=v}if(a>=bt)break}
+  return best}
+function pAI(b,me,lvl){if(lvl<=1)return pAI0(b,me,lvl+1);
+  const op=3-me,ms=shuffle(pMoves(b,me));for(const m of ms)if(pWin(m.b)===me)return m;
+  const r=ms.map(m=>{const w=pWin(m.b);return{m,v:w===3?0:w?-2e6:pLeaf(m.b,3-me,me)}}).sort((x,y)=>y.v-x.v).map(x=>x.m);
+  return aiDeep(AI_MS[lvl]*1.2,r,(m,d,a)=>{const w=pWin(m.b);if(w)return w===3?0:-2e6;return pNode(m.b,op,me,d-1,a,Infinity,lvl===3?9:8)},2,lvl===3?6:5,9e5,lvl,10)}
 G.pentago={fit:{k:.97},name:'Pentago',desc:'Beşi yan yana getir',kind:'duel',N:{1:'Siyah',2:'Beyaz'},
 rules:['Tahta, dört tane 3×3 parçadan oluşur (36 delik). Siyah her zaman başlar.','Sıran gelince boş bir deliğe bilye koy, sonra herhangi bir parçayı 90° saat yönünde (↻) ya da tersine (↺) çevir. Çevirme hamleyi bitirir.','Yatay, dikey ya da çapraz beş (ya da altı) bilyeni yan yana getiren kazanır. Bilyeyi koyduğun anda beşlersen çevirmeden kazanırsın.','Çevirme sonunda ikiniz birden beşlerseniz berabere; yalnız rakip beşlerse rakip kazanır. Tahta dolar ve beşli olmazsa berabere.','3 set maçta renkler her sette değişir (siyah, beyaz, siyah). Kazanılan set 1 puan, berabere set ½ puandır; 2 puana ilk ulaşan maçı kazanır.'],
 opts:[{k:'match',c:[['one','Tek oyun'],['set3','3 set maç']]}],
@@ -592,16 +624,28 @@ function aEval(g,pos,me,mine){const op=3-me,mo=aMoves(g,pos,op).length,mm=aMoves
 function aCands(g,pos){const out=[];for(let i=0;i<49;i++){if(!aFree(g,pos,i))continue;const r=i/7|0,c=i%7;for(const p of[1,2]){if(Math.abs((pos[p]/7|0)-r)<=2&&Math.abs(pos[p]%7-c)<=2){out.push(i);break}}}return out.length?out:[...Array(49).keys()].filter(i=>aFree(g,pos,i))}
 function aTurns(g,pos,p){const res=[];for(const m of aMoves(g,pos,p)){const np={...pos,[p]:m};for(const k of aCands(g,np))res.push({m,k})}return res}
 function aApply(g,pos,p,t){const ng=g.slice();ng[t.k]=1;return[ng,{...pos,[p]:t.m}]}
-function aAI(g,pos,me,lvl){
+function aAI0(g,pos,me,lvl){
   const op=3-me,ts=aTurns(g,pos,me);if(!ts.length)return null;
   const sc=ts.map(t=>{const[ng,np]=aApply(g,pos,me,t);return{t,ng,np,s:aEval(ng,np,me,true)+Math.random()}}).sort((a,b)=>b.s-a.s);
   if(sc[0].s>=1e5)return sc[0].t;
   if(lvl===0)return sc[rnd(Math.max(1,Math.ceil(sc.length/3)))].t;
   if(lvl===1)return sc[rnd(Math.min(2,sc.length))].t;
   let best=sc[0].t,bs=-Infinity;
-  for(const x of sc.slice(0,16)){let worst=Infinity;for(const r of aTurns(x.ng,x.np,op)){const[g2,p2]=aApply(x.ng,x.np,op,r);const v=aEval(g2,p2,me,false);if(v<worst){worst=v;if(worst<=bs)break}}if(worst===Infinity)worst=1e5;if(worst>bs){bs=worst;best=x.t}}
+  for(const x of sc.slice(0,lvl>2?99:20)){let worst=Infinity;for(const r of aTurns(x.ng,x.np,op)){const[g2,p2]=aApply(x.ng,x.np,op,r);const v=aEval(g2,p2,me,false);if(v<worst){worst=v;if(worst<=bs)break}}if(worst===Infinity)worst=1e5;if(worst>bs){bs=worst;best=x.t}}
   return best;
 }
+function aMM(g,pos,p,me,d,a,bt,W){aiChk();const e=aEval(g,pos,me,p!==me);if(!d||Math.abs(e)>=5e4)return e;
+  const ts=aTurns(g,pos,p);if(!ts.length)return p===me?-1e5:1e5;
+  if(d===1){let v=p===me?-Infinity:Infinity;for(const t of ts){const[ng,np]=aApply(g,pos,p,t),x=aEval(ng,np,me,p===me);if(p===me){if(x>v)v=x;if(v>=bt)break}else{if(x<v)v=x;if(v<=a)break}}return v}
+  const ch=ts.map(t=>{const[ng,np]=aApply(g,pos,p,t);return{ng,np,s:aEval(ng,np,me,p===me)}});
+  ch.sort((x,y)=>p===me?y.s-x.s:x.s-y.s);if(ch.length>W)ch.length=W;
+  if(p===me){let v=-Infinity;for(const c of ch){v=Math.max(v,aMM(c.ng,c.np,3-p,me,d-1,a,bt,W));a=Math.max(a,v);if(a>=bt)break}return v}
+  let v=Infinity;for(const c of ch){v=Math.min(v,aMM(c.ng,c.np,3-p,me,d-1,a,bt,W));bt=Math.min(bt,v);if(a>=bt)break}return v}
+function aAI(g,pos,me,lvl){if(lvl<=1)return aAI0(g,pos,me,lvl+1);
+  const op=3-me,ts=aTurns(g,pos,me);if(!ts.length)return null;
+  const sc=shuffle(ts.map(t=>{const[ng,np]=aApply(g,pos,me,t);return{t,ng,np,s:aEval(ng,np,me,true)}})).sort((a,b)=>b.s-a.s);
+  if(sc[0].s>=1e5)return sc[0].t;
+  return aiDeep(AI_MS[lvl]*1.2,sc,(x,d,a)=>aMM(x.ng,x.np,op,me,d-1,a,Infinity,lvl===3?8:7),2,lvl===3?7:6,9e4,lvl,10).t}
 G.abluka={fit:{k:1},name:'Abluka',desc:'Rakibini sar, kaçacak yeri kalmasın',kind:'duel',N:{1:'Siyah',2:'Beyaz'},
 rules:['Oyun 7×7 (49 kare) tahtada oynanır. Siyah ve beyaz ana taşlar kendi başlangıç sıralarının tam ortasından başlar. Siyah başlar.','Her sırada iki hamle yapılır: önce ana taşını komşu boş bir kareye bir adım götür, sonra tahtadaki boş karelerden birine kırmızı engel taşı koy.','Ana taş ileri, geri, sağa, sola ya da çapraz bir kare gidebilir.','Taşlar birbirinin ve engellerin üzerinden atlayamaz. Engel taşları kondukları yerden kalkmaz.','Sırası geldiğinde ana taşını oynatamayan oyuncu kaybeder.','Son hamle iki oyuncuyu birden abluka altına alırsa, hamleyi yapan kazanır.','Turnuvada maç 3 set üzerinden oynanır ve renkler her sette değişir. 2 seti ilk alan maçı kazanır.'],
 opts:[{k:'match',c:[['one','Tek oyun'],['set3','3 set maç']]}],
@@ -638,14 +682,18 @@ function kApply(s,mv,p){const b=s.b.slice();b[mv[0]]=0;b[mv[1]]=p;const r=mv[1]/
   for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;let k=1,run=[];while(true){const rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>6||cc<0||cc>6){run=[];break}const v=b[rr*7+cc];if(v===op){run.push(rr*7+cc);k++;continue}if(v!==p)run=[];break}for(const m of run){b[m]=0;caps.push(m)}}
   const cap=s.cap.slice();cap[p]+=caps.length;return{b,cap,caps,quiet:caps.length?0:s.quiet+1}}
 function kVal(s,me){let v=(s.cap[me]-s.cap[3-me])*100;for(let i=0;i<49;i++){if(s.b[i]===me&&(i/7|0)!==KS(me))v+=2}return v}
-function kMM(s,p,me,d,a,bt){
+function kMM(s,p,me,d,a,bt){aiChk();
   if(s.cap[me]>=4)return 1e4+d;if(s.cap[3-me]>=4)return -1e4-d;
   if(!d)return kVal(s,me);
   const ms=kAll(s.b,p);if(!ms.length)return kMM(s,3-p,me,d-1,a,bt);
   if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,kMM(kApply(s,m,p),3-p,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
   let v=Infinity;for(const m of ms){v=Math.min(v,kMM(kApply(s,m,p),3-p,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v;
 }
-function kAI(s,me,lvl){const ms=shuffle(kAll(s.b,me)),d=[1,2,3][lvl];let best=ms[0],bs=-Infinity;for(const m of ms){const v=kMM(kApply(s,m,me),3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*150:Math.random());if(v>bs){bs=v;best=m}}return best}
+function kAI(s,me,lvl){const ms=shuffle(kAll(s.b,me));if(!ms.length)return ms[0];
+  if(lvl>=2){const r=ms.map(m=>({m,v:kVal(kApply(s,m,me),me)})).sort((x,y)=>y.v-x.v).map(x=>x.m);
+    return aiDeep(AI_MS[lvl],r,(m,d,a)=>kMM(kApply(s,m,me),3-me,me,d-1,a,Infinity),2,lvl===3?12:8,9e3,lvl)}
+  const d=[1,3][lvl];let best=ms[0],bs=-Infinity;for(const m of ms){const v=kMM(kApply(s,m,me),3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*60:Math.random());if(v>bs){bs=v;best=m}}return best}
+
 G.kure={fit:{k:1},name:'Küre',desc:'Akıl ve zekâ oyunu',kind:'duel',N:{1:'Mor',2:'Turuncu'},
 opts:[{k:'hint',c:[[1,'Yasakları göster'],[0,'Yasakları gizle']]},{k:'match',c:[['one','Tek oyun'],['set3','3 set maç']]}],
 rules:['Oyun 7×7 (49 kuyulu) tahtada oynanır; her oyuncunun 7 küresi vardır. 6 küre kendi başlangıç sırasında, 1 küre rakibin başlangıç sırasının köşesinde durur (morun solunda turuncu, turuncunun sağında mor küre). Mor her zaman başlar.','Başlangıç sırasındaki küreler yalnızca bir kuyu ileri ya da çapraz ileri gider. Rakibin sırasındaki küre geri ya da çapraz geri gider.','Sıradan ayrılan küreler bir kuyu ileri, geri ya da çapraz gidebilir; sağa sola gidemez ve kendi başlangıç sırasına geri dönemez.','Rakibin bir küresini ya da yan yana dizili kürelerini kendi iki küren arasına (yatay, dikey, çapraz) sıkıştırırsan hepsini alırsın. İki rakip küre arasına kendin girersen alınmazsın.','Aynı renkten 4 küre yatay, dikey ya da çapraz aynı çizgide olamaz; arada boşluk ya da rakip küre olsa bile. Rakibin başlangıç sırasında aynı anda yalnızca bir küren bulunabilir.','Rakibin 4 küresini ilk alan kazanır. Hamlesi kalmayan oyuncu sırasını geçer; 60 hamle boyunca küre alınmazsa oyun berabere biter.','3 set maçta renkler her sette değişir; 2 seti ilk kazanan maçı alır.'],
@@ -692,13 +740,16 @@ function mMove(st,pit){
   return{p,turn:end?0:again?me:3-me,end,path,last:i,again,cap};
 }
 const mLegal=st=>{const o=[],b=st.turn===1?0:7;for(let k=b;k<b+6;k++)if(st.p[k])o.push(k);return o};
-function mMM(st,me,d,a,bt){
+function mMM(st,me,d,a,bt){aiChk();
   if(st.end||!d)return st.p[me===1?6:13]-st.p[me===1?13:6];
   const ms=mLegal(st);
   if(st.turn===me){let v=-Infinity;for(const m of ms){v=Math.max(v,mMM(mMove(st,m),me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
   let v=Infinity;for(const m of ms){v=Math.min(v,mMM(mMove(st,m),me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v;
 }
-function mAI(st,me,lvl){const d=[1,4,8][lvl];let best=null,bs=-Infinity;for(const m of shuffle(mLegal(st))){const v=mMM(mMove(st,m),me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*6:Math.random()*.5);if(v>bs){bs=v;best=m}}return best}
+function mAI(st,me,lvl){const ms=shuffle(mLegal(st));
+  if(lvl>=2)return aiDeep(AI_MS[lvl],ms,(m,d,a)=>mMM(mMove(st,m),me,d-1,a,Infinity),3,lvl===3?30:18,Infinity,lvl);
+  const d=[2,6][lvl];let best=null,bs=-Infinity;for(const m of ms){const v=mMM(mMove(st,m),me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*4:Math.random()*.5);if(v>bs){bs=v;best=m}}return best}
+
 G.mangala={fit:{v:'--mw',k:.34},name:'Mangala',desc:'Geleneksel Türk zekâ oyunu',kind:'duel',N:{1:'Alt oyuncu',2:'Üst oyuncu'},
 opts:[{k:'fast',c:[[0,'Normal dağıt'],[1,'Hızlı dağıt']]},{k:'hint',c:[[1,'İpuçları açık'],[0,'İpuçları kapalı']]},{k:'clock',c:[[0,'Saatsiz'],[900,'15 dk saat']]},{k:'match',c:[['one','Tek oyun'],['set3','3 set maç']]}],
 rules:['Her oyuncunun önünde 6 kuyu ve 1 hazine vardır. Her kuyuda 4 taş ile başlanır.','Kendi kuyularından birini seçip boşalt: ilk taşı aynı kuyuya bırak, kalanları sağa doğru (saat yönünün tersine) birer birer dağıt. Rakibin hazinesine taş konmaz.','Kuyuda tek taş varsa, o taş sağdaki kuyuya geçer.','Son taş kendi hazinene düşerse bir kez daha oynarsın.','Son taş rakibin kuyusunu çift sayıya (2, 4, 6…) tamamlarsa o kuyudaki bütün taşları alırsın.','Son taş kendi boş kuyuna düşerse, o taşı ve karşıdaki rakip kuyudaki taşların hepsini alırsın.','Bir tarafın kuyuları boşalınca oyun biter: kuyuları ilk boşalan oyuncu rakibin kuyularında kalan taşları da alır. Hazinesinde çok taş olan kazanır.','Turnuvada maç 3 set üzerinden oynanır; ikinci sette öteki oyuncu başlar. 2 seti ilk alan kazanır, set eşitliğinde maç berabere biter.','Saatli oyunda her oyuncunun 15 dakikası vardır. Süresi biten oyuncunun hazinesinde 24 ya da daha fazla taş varsa set berabere, azsa yenilgidir.','İpuçları açıkken kuyunun üstündeki ↻ işareti son taşın hazineye düşüp fazladan tur kazandıracağını, +sayı ise o hamleyle kaç taş alacağını gösterir.'],
@@ -746,15 +797,19 @@ const h4Row=(b,c)=>{for(let r=5;r>=0;r--)if(!b[r*7+c])return r;return -1};
 const h4Win=(b,p)=>H4L.find(L=>L.every(i=>b[i]===p));
 function h4Eval(b,me){const op=3-me;let s=0;for(let r=0;r<6;r++){if(b[r*7+3]===me)s+=3;else if(b[r*7+3]===op)s-=3}for(const L of H4L){let a=0,d=0;for(const i of L){if(b[i]===me)a++;else if(b[i])d++}if(!d){if(a===3)s+=6;else if(a===2)s+=2}else if(!a){if(d===3)s-=8;else if(d===2)s-=2}}return s}
 const H4O=[3,2,4,1,5,0,6];
-function h4NM(b,p,me,d,a,bt){
+function h4NM(b,p,me,d,a,bt){aiChk();
   const op=3-p;
   if(!d)return (p===me?1:-1)*h4Eval(b,me);
   let any=false,best=-Infinity;
   for(const c of H4O){const r=h4Row(b,c);if(r<0)continue;any=true;b[r*7+c]=p;let v;if(h4Win(b,p))v=1e5+d;else v=-h4NM(b,op,me,d-1,-bt,-a);b[r*7+c]=0;if(v>best)best=v;if(best>a)a=best;if(a>=bt)break}
   return any?best:0;
 }
-function h4AI(b,me,lvl){const d=[2,4,7][lvl];let best=-1,bs=-Infinity;const order=lvl===0?shuffle(H4O.slice()):H4O;
-  for(const c of order){const r=h4Row(b,c);if(r<0)continue;b[r*7+c]=me;let v=h4Win(b,me)?1e6:-h4NM(b,3-me,me,d-1,-Infinity,Infinity);b[r*7+c]=0;if(lvl===0)v+=Math.random()*40;if(v>bs){bs=v;best=c}}return best}
+function h4AI(b,me,lvl){
+  if(lvl>=2){const bb=b.slice(),cols=H4O.filter(c=>h4Row(b,c)>=0);
+    return aiDeep(AI_MS[lvl],cols,(c,d,a)=>{const r=h4Row(bb,c);bb[r*7+c]=me;const v=h4Win(bb,me)?1e6:-h4NM(bb,3-me,me,d-1,-Infinity,-a);bb[r*7+c]=0;return v},4,lvl===3?22:16,9e4,lvl)}
+  const d=[2,5][lvl];let best=-1,bs=-Infinity;const order=lvl===0?shuffle(H4O.slice()):H4O;
+  for(const c of order){const r=h4Row(b,c);if(r<0)continue;b[r*7+c]=me;let v=h4Win(b,me)?1e6:-h4NM(b,3-me,me,d-1,-Infinity,Infinity);b[r*7+c]=0;if(lvl===0)v+=Math.random()*25;if(v>bs){bs=v;best=c}}return best}
+
 G.hedef4={fit:{k:.86},name:'Hedef 4',desc:'Dördü yan yana getir',kind:'duel',N:{1:'Kırmızı',2:'Sarı'},
 rules:['Tahta 7 sütun ve 6 satırdır. Oyuncular sırayla bir sütuna pul bırakır; pul o sütundaki en alttaki boş yere düşer.','Yatay, dikey ya da çapraz dört pulunu yan yana getiren kazanır.','Dolu bir sütuna pul atılamaz. Tahta dolar ve dörtlü olmazsa oyun berabere biter.'],
 tip:'İpucu: Ortadaki sütun en çok dörtlüye katılır. Rakibin üçlüsünü hemen kapat.',
@@ -895,14 +950,18 @@ function kuPut(s,i,p){const b=s.b.slice();b[i]=p;return{b,last:i,mine:{...s.mine
 function kuCount(b,tg,tiles){const cnt=tiles.map(()=>[0,0,0]);for(let i=0;i<64;i++)if(b[i])cnt[tg[i]][b[i]]++;return cnt}
 function kuScore(b,tg,tiles){const sc=[0,0,0],cnt=kuCount(b,tg,tiles);tiles.forEach((t,k)=>{if(cnt[k][1]>cnt[k][2])sc[1]+=t.n;else if(cnt[k][2]>cnt[k][1])sc[2]+=t.n});return sc}
 function kuEval(s,tg,tiles,me){const op=3-me,cnt=kuCount(s.b,tg,tiles);let v=0;tiles.forEach((t,k)=>{const d=cnt[k][me]-cnt[k][op],free=t.n-cnt[k][1]-cnt[k][2];if(d>0)v+=t.n*(d>free?1:.6);else if(d<0)v-=t.n*(-d>free?1:.6)});return v}
-function kuMM(s,tg,tiles,p,me,d,a,bt){
+function kuMM(s,tg,tiles,p,me,d,a,bt){aiChk();
   const ms=s.left[p]>0?kuLegal(s,tg,p):[];
   if(!ms.length){const sc=kuScore(s.b,tg,tiles);return (sc[me]-sc[3-me])*10}
   if(!d)return kuEval(s,tg,tiles,me);
   if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,kuMM(kuPut(s,m,p),tg,tiles,3-p,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
   let v=Infinity;for(const m of ms){v=Math.min(v,kuMM(kuPut(s,m,p),tg,tiles,3-p,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v}
-function kuAI(s,tg,tiles,me,lvl){const ms=shuffle(kuLegal(s,tg,me)),d=[1,3,5][lvl];let best=ms[0],bs=-Infinity;
-  for(const m of ms){const v=kuMM(kuPut(s,m,me),tg,tiles,3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*8:Math.random()*.1);if(v>bs){bs=v;best=m}}return best}
+function kuAI(s,tg,tiles,me,lvl){const ms=shuffle(kuLegal(s,tg,me));
+  if(lvl>=2&&ms.length){const r=ms.map(m=>({m,v:kuEval(kuPut(s,m,me),tg,tiles,me)})).sort((x,y)=>y.v-x.v).map(x=>x.m);
+    return aiDeep(AI_MS[lvl],r,(m,d,a)=>kuMM(kuPut(s,m,me),tg,tiles,3-me,me,d-1,a,Infinity),3,lvl===3?18:12,Infinity,lvl)}
+  const d=[2,4][lvl];let best=ms[0],bs=-Infinity;
+  for(const m of ms){const v=kuMM(kuPut(s,m,me),tg,tiles,3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*4:Math.random()*.1);if(v>bs){bs=v;best=m}}return best}
+
 G.kulami={name:'Kulami',desc:'Ahşap parçaları ele geçir, en çok puanı topla',kind:'duel',N:{1:'Kırmızı',2:'Siyah'},fit:{k:1},
 rules:['Tahta, rastgele dizilmiş 17 ahşap parçadan oluşur: 4 tane 6 delikli (2×3), 5 tane 4 delikli (2×2), 4 tane 3 delikli (1×3) ve 4 tane 2 delikli (1×2). Toplam 64 delik vardır.','Her oyuncunun 28 bilyesi vardır. Kırmızı başlar ve ilk bilyesini istediği boş deliğe koyar.','Sonraki her bilye, rakibin son koyduğu bilyeyle aynı satırda ya da aynı sütunda olmalıdır.','Bilye, rakibin son bilyesinin bulunduğu parçaya ve senin kendi son bilyenin bulunduğu parçaya konamaz. Bu yasak parçalar tahtada karartılır.','Bilyeler bittiğinde ya da sırası gelen oyuncunun koyabileceği yer kalmadığında oyun biter.','Bir parçada daha çok bilyesi olan oyuncu o parçayı kazanır ve delik sayısı kadar puan alır; eşitlikte kimse puan almaz. Toplam puanı yüksek olan kazanır.'],
 tip:'İpucu: Büyük parçalarda çoğunluğu erken kur; bilyeni rakibi zayıf satırlara yönlendirecek yere koy.',
@@ -939,13 +998,16 @@ function rPlay(b,m,p){const n=b.slice();n[m[0]]=p;for(const k of m[1])n[k]=p;ret
 function rEval(b,me){const op=3-me;let v=0,e=0;for(let i=0;i<64;i++){if(b[i]===me){v+=RW[i]}else if(b[i]===op){v-=RW[i]}else e++}
   if(e<12){let d=0;for(let i=0;i<64;i++)d+=b[i]===me?1:b[i]===op?-1:0;v+=d*8}
   v+=(rMoves(b,me).length-rMoves(b,op).length)*6;return v}
-function rMM(b,p,me,d,a,bt){const ms=rMoves(b,p);
+function rMM(b,p,me,d,a,bt){aiChk();const ms=rMoves(b,p);if(d>2)ms.sort((x,y)=>RW[y[0]]-RW[x[0]]);
   if(!ms.length){if(!rMoves(b,3-p).length){let x=0;for(const v of b)x+=v===me?1:v===3-me?-1:0;return x*1000}return rMM(b,3-p,me,d,a,bt)}
   if(!d)return rEval(b,me);
   if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,rMM(rPlay(b,m,p),3-p,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
   let v=Infinity;for(const m of ms){v=Math.min(v,rMM(rPlay(b,m,p),3-p,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v}
-function rAI(b,me,lvl){const ms=shuffle(rMoves(b,me)).sort((x,y)=>RW[y[0]]-RW[x[0]]),d=[1,3,5][lvl];let best=ms[0],bs=-Infinity;
-  for(const m of ms){const v=lvl===0?m[1].length*4+Math.random()*30:rMM(rPlay(b,m,me),3-me,me,d-1,-Infinity,Infinity)+Math.random();if(v>bs){bs=v;best=m}}return best}
+function rAI(b,me,lvl){const ms=shuffle(rMoves(b,me)).sort((x,y)=>RW[y[0]]-RW[x[0]]);
+  if(lvl>=2&&ms.length){let e=0;for(const v of b)if(!v)e++;return aiDeep(AI_MS[lvl],ms,(m,d,a)=>rMM(rPlay(b,m,me),3-me,me,d-1,a,Infinity),3,Math.max(lvl===3?14:10,e),Infinity,lvl)}
+  let best=ms[0],bs=-Infinity;
+  for(const m of ms){const v=lvl===0?m[1].length*3+RW[m[0]]*.4+Math.random()*15:rMM(rPlay(b,m,me),3-me,me,3,-Infinity,Infinity)+Math.random();if(v>bs){bs=v;best=m}}return best}
+
 G.reversi={name:'Reversi',desc:'Rakibin taşlarını arana al, kendi rengine çevir',kind:'duel',N:{1:'Siyah',2:'Beyaz'},fit:{k:1},
 rules:['8×8 tahtada oynanır. Ortadaki dört karede çapraz dizilmiş ikişer siyah ve beyaz taşla başlanır. Siyah başlar.','Taşını, rakibin bir ya da daha çok taşını kendi taşlarınla iki uçtan arana alacak boş bir kareye koymalısın (yatay, dikey ya da çapraz).','Arada kalan bütün rakip taşlar senin rengine döner. Tek hamlede birden çok yönde taş çevrilebilir.','Arana alabileceğin bir yer yoksa sıran rakibe geçer (pas).','İki oyuncunun da hamlesi kalmayınca oyun biter. Tahtada rengi en çok olan kazanır.'],
 tip:'İpucu: Köşeler hiç geri çevrilemez; köşenin hemen yanındaki karelere erken taş koyma.',
@@ -988,12 +1050,15 @@ function sMoves(b,p){const op=3-p,out=[];
 function sApply(st,m,p){const b=st.b.slice(),op=3-p;for(const c of m.c)b[c]=0;for(const c of m.push)b[c]=0;let cap=0;for(const c of m.push){const t=SN[c][m.d];if(t>=0)b[t]=op;else cap++}for(const c of m.c)b[SN[c][m.d]]=p;const k=st.k.slice();k[p]+=cap;return{b,k}}
 function sEval(st,me){const op=3-me;let v=(st.k[me]-st.k[op])*1000;for(let i=0;i<61;i++){const x=st.b[i];if(!x)continue;let sc=(4-SDist[i])*6;for(const n of SN[i])if(n>=0&&st.b[n]===x)sc+=1.5;if(SDist[i]===4)sc-=6;v+=x===me?sc:-sc}return v}
 const sOrder=ms=>ms.sort((x,y)=>(y.off?2:y.push.length?1:0)-(x.off?2:x.push.length?1:0));
-function sMM(st,p,me,d,a,bt){if(st.k[me]>=6)return 1e5+d;if(st.k[3-me]>=6)return -1e5-d;if(!d)return sEval(st,me);
-  const ms=sOrder(sMoves(st.b,p));if(!ms.length)return p===me?-1e5:1e5;
-  if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,sMM(sApply(st,m,p),3-p,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
-  let v=Infinity;for(const m of ms){v=Math.min(v,sMM(sApply(st,m,p),3-p,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v}
-function sAI(st,me,lvl){const ms=sOrder(shuffle(sMoves(st.b,me))),d=[1,2,3][lvl];let best=ms[0],bs=-Infinity;
-  for(const m of ms){const v=sMM(sApply(st,m,me),3-me,me,d-1,bs,Infinity)+(lvl===0?Math.random()*40:Math.random());if(v>bs){bs=v;best=m}}return best}
+function sMM(st,p,me,d,a,bt,W){aiChk();if(st.k[me]>=6)return 1e5+d;if(st.k[3-me]>=6)return -1e5-d;if(!d)return sEval(st,me);
+  const ms=sOrder(sMoves(st.b,p));if(!ms.length)return p===me?-1e5:1e5;if(W&&d>=2&&ms.length>W)ms.length=W;
+  if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,sMM(sApply(st,m,p),3-p,me,d-1,a,bt,W));a=Math.max(a,v);if(a>=bt)break}return v}
+  let v=Infinity;for(const m of ms){v=Math.min(v,sMM(sApply(st,m,p),3-p,me,d-1,a,bt,W));bt=Math.min(bt,v);if(a>=bt)break}return v}
+function sAI(st,me,lvl){const ms=sOrder(shuffle(sMoves(st.b,me)));
+  if(lvl>=2&&ms.length)return aiDeep(AI_MS[lvl],ms,(m,d,a)=>sMM(sApply(st,m,me),3-me,me,d-1,a,Infinity,lvl===3?12:10),2,lvl===3?8:6,9e4,lvl,20);
+  const d=[1,3][lvl];let best=ms[0],bs=-Infinity;
+  for(const m of ms){const v=sMM(sApply(st,m,me),3-me,me,d-1,lvl?bs:-Infinity,Infinity)+(lvl===0?Math.random()*25:Math.random());if(v>bs){bs=v;best=m}}return best}
+
 const SAR=['→','↗','↖','←','↙','↘'],SPAD=[2,null,1,3,'c',0,4,null,5];
 G.sumo={name:'Sumo',desc:'Taşlarını grup hâlinde it, rakibin 6 taşını tahtadan at',kind:'duel',N:{1:'Kırmızı',2:'Beyaz'},fit:{k:.82},
 rules:['Altıgen tahtada 61 delik vardır. Her oyuncunun 14 taşı (kırmızı ya da beyaz) kendi tarafında üç sıra hâlinde dizilir: arkada 5, ortada 6, önde ortadaki 3 taş. Kırmızı başlar.','Sırası gelen oyuncu kendi taşlarından 1, 2 ya da 3 tanesini (düz bir çizgide yan yana olmalı) bir birim hareket ettirir. Taşlar çizgi yönünde ileri ya da geri, veya yana doğru bir adım gidebilir.','Yana doğru gidişte gidilecek bütün delikler boş olmalıdır.','Çizgi yönünde ilerlerken rakibi itebilirsin: 2 taşın 1 rakip taşı, 3 taşın 1 ya da 2 rakip taşı iter. Eşit ya da daha çok rakip taşı itilemez; itilen taşların arkası boş olmalı ya da tahtanın kenarı olmalıdır.','Kenardan dışarı itilen rakip taşı oyundan çıkar. Rakibin 6 taşını tahtadan ilk atan kazanır.','Oynamak için: taşlarına dokunarak seç (en çok 3), sonra sarı noktalı deliğe ya da alttaki yön oklarından birine dokun.'],
@@ -1035,10 +1100,13 @@ const UA=[[1,3,4],[0,2,4],[1,5,4],[0,6,4],[0,1,2,3,5,6,7,8],[2,8,4],[3,7,4],[6,8
 const uWin=(b,p)=>UL.find(L=>L.every(i=>b[i]===p));
 function uMoves(st,p){const o=[];if(st.left[p]>0){for(let i=0;i<9;i++)if(!st.b[i])o.push([-1,i])}else{for(let i=0;i<9;i++)if(st.b[i]===p)for(const j of UA[i])if(!st.b[j])o.push([i,j])}return o}
 function uApply(st,m,p){const b=st.b.slice();if(m[0]>=0)b[m[0]]=0;b[m[1]]=p;return{b,left:{...st.left,[p]:st.left[p]-(m[0]<0?1:0)}}}
-function uMM(st,p,me,d,a,bt){const op=3-p;if(uWin(st.b,3-p))return (3-p===me?1:-1)*(100+d);if(!d)return 0;const ms=uMoves(st,p);if(!ms.length)return p===me?-50:50;
+function uMM(st,p,me,d,a,bt){aiChk();const op=3-p;if(uWin(st.b,3-p))return (3-p===me?1:-1)*(100+d);if(!d)return 0;const ms=uMoves(st,p);if(!ms.length)return p===me?-50:50;
   if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,uMM(uApply(st,m,p),op,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
   let v=Infinity;for(const m of ms){v=Math.min(v,uMM(uApply(st,m,p),op,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v}
-function uAI(st,me,lvl){const ms=shuffle(uMoves(st,me)),d=[2,4,9][lvl];let best=ms[0],bs=-Infinity;for(const m of ms){const v=uMM(uApply(st,m,me),3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*60:Math.random()*.5);if(v>bs){bs=v;best=m}}return best}
+function uAI(st,me,lvl){const ms=shuffle(uMoves(st,me));
+  if(lvl>=2&&ms.length)return aiDeep(AI_MS[lvl],ms,(m,d,a)=>uMM(uApply(st,m,me),3-me,me,d-1,a,Infinity),3,lvl===3?24:16,99,lvl);
+  const d=[3,7][lvl];let best=ms[0],bs=-Infinity;for(const m of ms){const v=uMM(uApply(st,m,me),3-me,me,d-1,-Infinity,Infinity)+(lvl===0?Math.random()*40:Math.random()*.5);if(v>bs){bs=v;best=m}}return best}
+
 const UP=[[16,16],[50,16],[84,16],[16,50],[50,50],[84,50],[16,84],[50,84],[84,84]];
 G.ucTas={name:'3 Taş',desc:'Üç taşını bir çizgiye ilk sen diz',kind:'duel',N:{1:'Kırmızı',2:'Siyah'},fit:{k:1},
 rules:['Tahtada 9 nokta ve bunları birleştiren çizgiler (yatay, dikey ve iki çapraz) vardır. Her oyuncunun 3 taşı vardır. Kırmızı başlar.','Önce oyuncular sırayla taşlarını boş noktalara koyar.','Bütün taşlar konduktan sonra sırası gelen oyuncu bir taşını, çizgi boyunca komşu boş noktaya kaydırır. Taşların üzerinden atlanamaz.','Üç taşını yatay, dikey ya da çapraz aynı çizgiye ilk dizen kazanır.','Hamlesi kalmayan oyuncu kaybeder. 60 hamlede kazanan çıkmazsa oyun berabere biter.'],
@@ -1163,7 +1231,7 @@ function qCands(st,p){const op=3-p,ms=qPawn(st,p).map(i=>({t:'p',i}));if(st.w[p]
     if(r1!==r2){const r=Math.min(r1,r2);opts=[['H',r*8+Math.min(c1,7)],['H',r*8+Math.max(c1-1,0)]]}else{const c=Math.min(c1,c2);opts=[['V',Math.min(r1,7)*8+c],['V',Math.max(r1-1,0)*8+c]]}
     for(const[o,kk]of opts){const key=o+kk;if(seen.has(key))continue;seen.add(key);if(qWallOK(st,o,kk))ms.push({t:'w',o,k:kk})}}}
   return ms}
-function qAI(st,me,lvl){const op=3-me;
+function qAI0(st,me,lvl){const op=3-me;
   if(lvl===0){if(st.w[me]>0&&Math.random()<.25){const c=qCands(st,me).filter(m=>m.t==='w');if(c.length)return c[rnd(c.length)]}const pth=qPath(st,me);const pm=qPawn(st,me);return {t:'p',i:pm.includes(pth[0])?pth[0]:pm[rnd(pm.length)]}}
   const ms=qCands(st,me);let best=ms[0],bs=-Infinity;
   for(const m of ms){const n=qApply(st,m,me);let v;
@@ -1172,6 +1240,14 @@ function qAI(st,me,lvl){const op=3-me;
     else{v=Infinity;for(const r of qCands(n,op)){const n2=qApply(n,r,op);const e=qWin(n2,op)?-1e4:qEval(n2,me);if(e<v)v=e;if(v<=bs)break}}
     v+=(m.t==='p'?.5:0)+Math.random()*.3;if(v>bs){bs=v;best=m}}
   return best}
+function qMM(st,p,me,d,a,bt){aiChk();if(qWin(st,me))return 1e4+d;if(qWin(st,3-me))return -1e4-d;if(!d)return qEval(st,me);
+  const ms=qCands(st,p);if(!ms.length)return qEval(st,me);
+  if(p===me){let v=-Infinity;for(const m of ms){v=Math.max(v,qMM(qApply(st,m,p),3-p,me,d-1,a,bt));a=Math.max(a,v);if(a>=bt)break}return v}
+  let v=Infinity;for(const m of ms){v=Math.min(v,qMM(qApply(st,m,p),3-p,me,d-1,a,bt));bt=Math.min(bt,v);if(a>=bt)break}return v}
+function qAI(st,me,lvl){if(lvl<=1)return qAI0(st,me,lvl+1);
+  const op=3-me,ms=qCands(st,me);for(const m of ms)if(qWin(qApply(st,m,me),me))return m;
+  const r=shuffle(ms.map(m=>({m,v:qEval(qApply(st,m,me),me)+(m.t==='p'?.5:0)}))).sort((x,y)=>y.v-x.v).map(x=>x.m);
+  const d0=qDist(st,me);return aiDeep(AI_MS[lvl]*1.2,r,(m,d,a)=>{const n=qApply(st,m,me),bo=m.t==='p'?.5+(d0-qDist(n,me))*.4:0;return qMM(n,op,me,d-1,a-bo,Infinity)+bo},2,lvl===3?6:5,9e3,lvl)}
 G.koridor={name:'Koridor',desc:'Duvar ör, rakibini yavaşlat, karşı kenara ilk sen ulaş',kind:'duel',N:{1:'Kırmızı',2:'Siyah'},fit:{k:.9},
 rules:['Oyun 9×9 tahtada oynanır. Her oyuncunun bir piyonu ve 10 duvarı vardır. Piyonlar kendi kenarlarının ortasından başlar.','Amaç, piyonunu karşı kenardaki herhangi bir kareye ilk götürmektir.','Sırası gelen oyuncu ya piyonunu bir kare ileri, geri, sağa ya da sola oynatır ya da bir duvar koyar. Çapraz gidilmez.','Duvar iki kare uzunluğundadır ve kareler arasındaki oluğa yatay ya da dikey konur. Duvarlar üst üste binemez ve birbirini kesemez.','Duvarla bir oyuncunun yolu tamamen kapatılamaz; her iki piyonun da hedefe giden en az bir yolu kalmalıdır.','Piyonlar yüz yüze gelince rakibin üstünden atlanır. Rakibin arkasında duvar ya da tahta kenarı varsa, rakibin yanına çapraz geçilir.','Duvar koymak için “Duvar koy”u seç, sonra kareye dokun: ilk dokunuş önizler, aynı yere ikinci dokunuş duvarı koyar. Yönü “Yatay/Dikey” düğmesiyle (klavyede R) değiştir.'],
 tip:'İpucu: “En kısa yolu göster” ile kendi yolunu gör; duvarlarını rakip hedefe yaklaşınca kullan.',
@@ -1269,7 +1345,7 @@ const MSH=['<circle cx="50" cy="50" r="38"/>','<rect x="14" y="14" width="72" he
 const MCL=['#e4572e','#2f8fd8','#3aa35b','#f2b84b','#9b5cf0','#e8739e'];
 const mFace=k=>'<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="'+MCL[(k+(k/MSH.length|0))%MCL.length]+'">'+MSH[k%MSH.length]+'</g></svg>';
 G.hafiza={name:'Hafıza Kartları',desc:'Kartları çevir, eş resimleri bul',kind:'solo',N:{1:'1. oyuncu',2:'2. oyuncu'},fit:{k:1.2},
-opts:[{k:'mode',c:[['solo','Tek başına'],['ai','Bilgisayara karşı'],['two','2 kişi']]},{k:'n',c:[[12,'Kolay 12 kart'],[16,'Orta 16 kart'],[20,'Zor 20 kart'],[30,'Uzman 30 kart']]},{k:'lvl',c:[[0,'Bilgisayar: Kolay'],[1,'Orta'],[2,'Zor']],when:o=>o.mode==='ai'}],
+opts:[{k:'mode',c:[['solo','Tek başına'],['ai','Bilgisayara karşı'],['two','2 kişi']]},{k:'n',c:[[12,'Kolay 12 kart'],[16,'Orta 16 kart'],[20,'Zor 20 kart'],[30,'Uzman 30 kart']]},{k:'lvl',c:[[0,'Bilgisayar: Kolay'],[1,'Orta'],[2,'Zor'],[3,'Usta']],when:o=>o.mode==='ai'}],
 rules:['Kartlar ters çevrili dizilir; her resimden iki kart vardır.','Sırası gelen oyuncu iki kart açar. İki kart aynıysa açık kalır, oyuncu 1 puan alır ve bir kez daha oynar.','Kartlar farklıysa kısa süre sonra kapanır ve sıra rakibe geçer (tek başına oyunda yeniden denersin).','Bütün eşler bulununca oyun biter. İki kişide ya da bilgisayara karşı en çok eşi bulan kazanır.','Tek başına oyunda hamle sayın ve süren tutulur; az hamlede bitirirsen 3 yıldız alırsın.'],
 tip:'İpucu: Açılan her kartın yerini aklında tut; önce kenar ve köşelerdeki kartları hatırlamak daha kolaydır.',
 init(host,o,api){
@@ -1284,7 +1360,7 @@ init(host,o,api){
     if(!over)api.status(solo?'İki kart aç, eşini bul':turn===ai?'Bilgisayar kart açıyor…':nm(turn)+': iki kart aç');
   }
   function flip(i){if(!t0){t0=performance.now();tk=setInterval(()=>{clk.textContent=clockFmt((performance.now()-t0)/1000)},250)}
-    up.push(i);api.snd('tap');if(Math.random()<[.35,.65,.95][o.lvl||0])mem.set(i,deck[i]);
+    up.push(i);api.snd('tap');if(Math.random()<[.45,.75,.95,1][o.lvl||0])mem.set(i,deck[i]);
     const el=bd.children[i];if(el)el.classList.add('up');
     if(up.length===2){busy=true;moves++;const[a,b]=up;
       if(deck[a]===deck[b]){api.later(()=>{ok.add(a);ok.add(b);mem.delete(a);mem.delete(b);up=[];score[turn]++;busy=false;api.snd('cap');
@@ -1895,25 +1971,29 @@ E:[-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,
 function cEval(s){const b=s.b;let v=0,mat=0;for(const p of b)if(p&&cU(p)!=='P'&&cU(p)!=='K')mat+=CV[cU(p)];const end=mat<=1300;
   for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const t=cU(p),w=cW(p),ix=w?i:(7-(i>>3))*8+(i&7);const tb=t==='K'&&end?PST.E:PST[t];const x=CV[t]+tb[ix];v+=w?x:-x}
   return s.w?v:-v}
-const cOrd=(s,ms,pv)=>ms.map(m=>({m,k:(pv&&m.f===pv.f&&m.t===pv.t&&m.pr===pv.pr?1e6:0)+(m.cap?10*CV[cU(m.cap)]-CV[cU(s.b[m.f])]+1000:0)+(m.pr?CV[m.pr]:0)})).sort((a,b)=>b.k-a.k).map(x=>x.m);
-let cNodes=0,cStop=0;
+const cOrd=(s,ms,pv,kl)=>ms.map(m=>({m,k:(pv&&m.f===pv.f&&m.t===pv.t&&m.pr===pv.pr?1e6:0)+(m.cap?10*CV[cU(m.cap)]-CV[cU(s.b[m.f])]+1000:0)+(m.pr?CV[m.pr]:0)+(kl&&!m.cap&&kl.some(x=>x&&x.f===m.f&&x.t===m.t)?900:0)})).sort((a,b)=>b.k-a.k).map(x=>x.m);
+let cNodes=0,cStop=0,cDL=Infinity;const CTT=new Map(),CKL=[];
 function cQ(s,a,bt,d){cNodes++;const sp=cEval(s);if(sp>=bt)return sp;if(sp>a)a=sp;if(d<=0)return sp;
   for(const m of cOrd(s,cPseudo(s,true))){const n=cMake(s,m);if(cAtt(n.b,cKing(n.b,s.w),n.w))continue;const v=-cQ(n,-bt,-a,d-1);if(v>=bt)return v;if(v>a)a=v}return a}
-function cNeg(s,d,a,bt,ply,rep){cNodes++;if(cNodes>cStop)throw 0;
+function cNeg(s,d,a,bt,ply,rep){cNodes++;if(cNodes>cStop||((cNodes&511)===0&&performance.now()>cDL))throw 0;
   if(ply&&(s.hm>=100||rep.has(cKey(s))))return 0;
   const chk=cInCheck(s);if(chk)d++;
   if(d<=0)return cQ(s,a,bt,6);
+  const k=cKey(s),a0=a,e=CTT.get(k);
+  if(e&&e.d>=d){if(e.f===0)return e.v;if(e.f===1&&e.v>=bt)return e.v;if(e.f===2&&e.v<=a)return e.v}
   const ms=cLegal(s);if(!ms.length)return chk?-1e5+ply:0;
-  let best=-Infinity;const k=cKey(s);rep.add(k);
-  try{for(const m of cOrd(s,ms)){const v=-cNeg(cMake(s,m),d-1,-bt,-a,ply+1,rep);if(v>best)best=v;if(v>a)a=v;if(a>=bt)break}}finally{rep.delete(k)}
+  let best=-Infinity,bm=null;rep.add(k);const kl=CKL[ply]||(CKL[ply]=[null,null]);
+  try{for(const m of cOrd(s,ms,e&&e.m,kl)){const v=-cNeg(cMake(s,m),d-1,-bt,-a,ply+1,rep);if(v>best){best=v;bm=m}if(v>a)a=v;if(a>=bt){if(!m.cap&&!(kl[0]&&kl[0].f===m.f&&kl[0].t===m.t)){kl[1]=kl[0];kl[0]=m}break}}}finally{rep.delete(k)}
+  if(CTT.size>300000)CTT.clear();CTT.set(k,{d,v:best,f:best<=a0?2:best>=bt?1:0,m:bm});
   return best}
-/* lvl 0 kolay, 1 orta, 2 zor */
+/* lvl 0 kolay, 1 orta, 2 zor, 3 usta */
 function cBest(s,lvl,hist){const ms=cLegal(s);if(!ms.length)return null;
-  const rep=new Set(hist||[]),depth=[1,2,4][lvl],noise=[120,25,0][lvl];cNodes=0;cStop=[20000,90000,450000][lvl];
+  const rep=new Set(hist||[]),depth=[1,3,9,12][lvl],noise=[90,15,0,0][lvl];cNodes=0;cStop=[20000,150000,6e6,2e7][lvl];CTT.clear();CKL.length=0;const t0=performance.now();cDL=lvl>=2?t0+[0,0,6000,9000][lvl]:Infinity;
   let best=ms[0],pv=null;
   for(let d=1;d<=depth;d++){let bs=-Infinity,bm=null;
-    try{for(const m of cOrd(s,ms,pv)){const v=-cNeg(cMake(s,m),d-1,-Infinity,-(bs-noise),1,rep)+(noise?Math.random()*noise:0);if(v>bs){bs=v;bm=m}}}catch(e){if(e!==0)throw e;break}
-    best=bm;pv=bm;if(bs>9e4)break}
+    try{for(const m of cOrd(s,ms,pv)){const v=-cNeg(cMake(s,m),d-1,-Infinity,-(bs-noise),1,rep)+(noise?Math.random()*noise:0);if(v>bs){bs=v;bm=m}}}catch(e){if(e!==0)throw e;if(bm&&!noise)best=bm;break}
+    best=bm;pv=bm;if(bs>9e4||bs<-9e4)break;cBest.d=d;if(lvl>=2&&d>=5){const lim=[0,0,1800,3500][lvl];cDL=t0+lim;if(performance.now()-t0>lim*.45)break}}
+  cDL=Infinity;
   return best}
 /* n hamlede mat var mı (oynayan taraf için) */
 function cMateIn(s,n){for(const m of cLegal(s)){const t=cMake(s,m);const r=cLegal(t);if(!r.length){if(cInCheck(t))return m;continue}if(n>1&&r.every(x=>cMateIn(cMake(t,x),n-1)))return m}return null}
@@ -2110,7 +2190,7 @@ function fbMsg(e){const c=e&&e.code||'';return({'auth/invalid-credential':'Kulla
 
 /* ================= APP SHELL ================= */
 const LIST={ilk:['equilibrio','qbitz','pentago','kure','abluka','motif'],orta:['mangala','abluka','kure','pentago','kulami'],ekstra:['reversi','sumo','ucTas','bardak','hanoi','hedef4','koridor','kendoku','hafiza'],satranc:['satranc','matBulmaca']};
-const DUEL=[{k:'mode',c:[['ai','Bilgisayara karşı'],['two','2 kişi']]},{k:'lvl',c:[[0,'Kolay'],[1,'Orta'],[2,'Zor']],when:o=>o.mode==='ai'},{k:'first',c:[['me','Ben başlarım'],['ai','Bilgisayar başlar'],['kura','Kura']],when:o=>o.mode==='ai'}];
+const DUEL=[{k:'mode',c:[['ai','Bilgisayara karşı'],['two','2 kişi']]},{k:'lvl',c:[[0,'Kolay'],[1,'Orta'],[2,'Zor'],[3,'Usta']],when:o=>o.mode==='ai'},{k:'first',c:[['me','Ben başlarım'],['ai','Bilgisayar başlar'],['kura','Kura']],when:o=>o.mode==='ai'}];
 const PUZ=[{k:'mode',c:[['solo','Tek başına'],['ai','Bilgisayara karşı'],['two','2 kişi']]},{k:'lvl',c:[[0,'Kolay'],[1,'Orta'],[2,'Zor']]}];
 let school=store.get('school','ilk'),cur=null,inst=null,TOK=0,toastT=0;
 const home=$('#home'),play=$('#play'),hero=$('#hero'),host=$('#host'),st=$('#st'),ban=$('#ban');
@@ -2155,7 +2235,7 @@ function start(){
         if(m.done)t+=' — '+(m.pts[0]>m.pts[1]?(o.ai?'Maçı kazandın!':A+' maçı kazandı!'):m.pts[1]>m.pts[0]?B+' maçı kazandı!':'Maç berabere!');
         $('#again').textContent=m.done?'Yeni maç':'Sonraki set'}
       $('#bt').textContent=t;ban.hidden=false;fitSoon();
-      {const g=G[cur.id];let oc;if(g.kind==='duel')oc=o.ai?(w===3?'Berabere':w===o.ai?'Kaybetti':'Kazandı'):'İki kişilik oynandı';else oc=(o.mode==='ai'?(w===1?'Kazandı':w===2?'Kaybetti':w===3?'Berabere':''):o.mode==='two'?'İki kişilik oynandı':'')||'Tamamladı';AUTH.record({game:cur.id,gameName:g.name,text:t,outcome:oc,mode:o.mode||'',lvl:o.lvl==null||o.lvl===''?'':(['Kolay','Orta','Zor'][o.lvl]||'')})}
+      {const g=G[cur.id];let oc;if(g.kind==='duel')oc=o.ai?(w===3?'Berabere':w===o.ai?'Kaybetti':'Kazandı'):'İki kişilik oynandı';else oc=(o.mode==='ai'?(w===1?'Kazandı':w===2?'Kaybetti':w===3?'Berabere':''):o.mode==='two'?'İki kişilik oynandı':'')||'Tamamladı';AUTH.record({game:cur.id,gameName:g.name,text:t,outcome:oc,mode:o.mode||'',lvl:o.lvl==null||o.lvl===''?'':(['Kolay','Orta','Zor','Usta'][o.lvl]||'')})}
       if(G[cur.id].kind==='duel'){if(!set3){if(w===3)cur.sb.d++;else if(w){const n=nm(w);cur.sb.w[n]=(cur.sb.w[n]||0)+1}}renderSB();SND.play(o.ai&&w===o.ai?'lose':'win')}},
     clear:()=>{if(tok===TOK&&!ban.hidden){ban.hidden=true;fitSoon()}},toast:t=>{if(tok===TOK)toast(t)},later:(fn,ms)=>setTimeout(()=>{if(tok===TOK)fn()},ms)};
   if(o.ai&&o.first==='kura'&&newMatch)toast(o.ai===1?'Kura: bilgisayar başlıyor':'Kura: sen başlıyorsun');
